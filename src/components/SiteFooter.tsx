@@ -9,26 +9,26 @@ export function SiteFooter() {
                     <div className="inc-footer-col">
                         <p className="inc-footer-label">Navigation</p>
                         <ul className="inc-footer-list">
-                            <li><a href="#" className="inc-footer-link">About</a></li>
-                            <li><a href="#" className="inc-footer-link">Works</a></li>
-                            <li><a href="#" className="inc-footer-link">Services</a></li>
-                            <li><a href="#" className="inc-footer-link">Blog</a></li>
+                            <li><a href="https://incitedigital.com/about/" className="inc-footer-link">About</a></li>
+                            <li><a href="https://incitedigital.com/works/" className="inc-footer-link">Works</a></li>
+                            <li><a href="https://incitedigital.com/services/" className="inc-footer-link">Services</a></li>
+                            <li><a href="https://incitedigital.com/blog/" className="inc-footer-link">Blog</a></li>
                         </ul>
                     </div>
 
                     <div className="inc-footer-col">
                         <p className="inc-footer-label">Social</p>
                         <ul className="inc-footer-list">
-                            <li><a href="#" className="inc-footer-link">Instagram</a></li>
-                            <li><a href="#" className="inc-footer-link">LinkedIn</a></li>
+                            <li><a href="https://www.instagram.com/incitedigitalagency/" className="inc-footer-link">Instagram</a></li>
+                            <li><a href="https://www.linkedin.com/company/incite-digital-llc/" className="inc-footer-link">LinkedIn</a></li>
                         </ul>
                     </div>
 
                     <div className="inc-footer-col">
                         <p className="inc-footer-label">Legals</p>
                         <ul className="inc-footer-list">
-                            <li><a href="#" className="inc-footer-link">Privacy Policy</a></li>
-                            <li><a href="#" className="inc-footer-link">Term of Service</a></li>
+                            <li><a href="https://incitedigital.com/privacy-policy/" className="inc-footer-link">Privacy Policy</a></li>
+                            <li><a href="https://incitedigital.com/terms-and-condition/" className="inc-footer-link">Term of Service</a></li>
                         </ul>
                     </div>
                 </div>

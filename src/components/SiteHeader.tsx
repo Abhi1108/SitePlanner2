@@ -47,15 +47,15 @@ export function SiteHeader() {
                     {/* Nav menu */}
                     <div className="inc-nav-menu" id="incMainNav" ref={menuRef}>
                         <ul className="inc-navbar-nav">
-                            <li><a className="inc-nav-link" href="#">About</a></li>
-                            <li><a className="inc-nav-link" href="#">Services</a></li>
-                            <li><a className="inc-nav-link" href="#">Case Studies</a></li>
-                            <li><a className="inc-nav-link" href="#">Blog</a></li>
+                            <li><a className="inc-nav-link" href="https://incitedigital.com/about/">About</a></li>
+                            <li><a className="inc-nav-link" href="https://incitedigital.com/services/">Services</a></li>
+                            <li><a className="inc-nav-link" href="https://incitedigital.com/works/">Case Studies</a></li>
+                            <li><a className="inc-nav-link" href="https://incitedigital.com/blog/">Blog</a></li>
                         </ul>
 
                         <div className="inc-btn-wrap">
-                            <a href="#" className="inc-btn-client-zone">Client Zone</a>
-                            <a href="#" className="inc-btn-contact">Contact Us</a>
+                            <a href="https://incitedigital.com/client-zone/" className="inc-btn-client-zone">Client Zone</a>
+                            <a href="https://incitedigital.com/contact/" className="inc-btn-contact">Contact Us</a>
                         </div>
                     </div>
 
