@@ -26,7 +26,7 @@ function getProvider(): "openai" | "gemini" {
 function getOpenAIClient(): OpenAI {
     return new OpenAI({
         apiKey: process.env.OPENAI_API_KEY || "",
-        baseURL: process.env.OPENAI_BASE_URL || "https://integrate.api.nvidia.com/v1",
+        baseURL: process.env.OPENAI_BASE_URL ? process.env.OPENAI_BASE_URL : undefined,
     });
 }
 
@@ -35,7 +35,7 @@ async function chatWithOpenAI(
     messages: ChatMessage[]
 ): Promise<string> {
     const client = getOpenAIClient();
-    const model = process.env.OPENAI_MODEL || "openai/gpt-oss-20b";
+    const model = process.env.OPENAI_MODEL || "";
 
     const openaiMessages: OpenAI.ChatCompletionMessageParam[] = [
         { role: "system", content: systemPrompt },
@@ -78,10 +78,10 @@ async function chatWithGemini(
 
     const response = await ai.models.generateContent({
         model,
-        contents: [
-            { role: "user", parts: [{ text: systemPrompt }] },
-            ...geminiMessages,
-        ],
+        contents: geminiMessages,
+        config: {
+            systemInstruction: systemPrompt,
+        },
     });
 
     return (
