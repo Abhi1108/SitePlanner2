@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { generateId } from "../lib/utils";
 
 export interface Project {
     id: string;
@@ -56,7 +57,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     createProject: (name: string, description?: string) => {
         const now = new Date().toISOString();
         const project: Project = {
-            id: crypto.randomUUID(),
+            id: generateId(),
             name: name.trim(),
             description: description?.trim() || null,
             wireframesGenerated: false,

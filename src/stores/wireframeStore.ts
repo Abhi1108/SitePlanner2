@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { WireframeData, WireframeSection } from "./projectStore";
+import { generateId } from "../lib/utils";
 
 interface WireframeStore {
     wireframes: WireframeData[];
@@ -46,7 +47,7 @@ export const useWireframeStore = create<WireframeStore>((set, get) => ({
     createWireframe: (projectId: string, pageName: string) => {
         const now = new Date().toISOString();
         const newWireframe: WireframeData = {
-            id: crypto.randomUUID(),
+            id: generateId(),
             projectId,
             pageName,
             sections: [],
@@ -213,7 +214,7 @@ export const useWireframeStore = create<WireframeStore>((set, get) => ({
                 existingWf.updatedAt = now;
             } else {
                 updates.push({
-                    id: crypto.randomUUID(),
+                    id: generateId(),
                     projectId,
                     pageName: wf.pageName,
                     sections: wf.sections,
