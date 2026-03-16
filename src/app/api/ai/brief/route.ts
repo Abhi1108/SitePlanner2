@@ -60,26 +60,24 @@ What is your name or the name of your brand?"
 
 export async function POST(request: NextRequest) {
     try {
-        const { messages } = await request.json();
+        const { messages, currentBrief } = await request.json();
 
-        console.log({
-            mesage: messages.map((m: { role: string; content: string }) => ({
-                role: m.role as "user" | "assistant",
-                content: m.content,
-            }))
-        })
+        const formattedMessages = messages.map((m: { role: string; content: string }) => ({
+            role: m.role as "user" | "assistant",
+            content: m.content,
+        }));
+
+        if (currentBrief && Object.keys(currentBrief).length > 0) {
+            const lastMessage = formattedMessages[formattedMessages.length - 1];
+            if (lastMessage && lastMessage.role === "user") {
+                lastMessage.content += `\n\n[System Note: The current structured brief state is: ${JSON.stringify(currentBrief)}. REMEMBER YOUR INSTRUCTIONS: You MUST end your response with a SINGLE JSON block containing "suggestions", "readyToGenerate", and the updated "brief" object. Do NOT forget the JSON block!]`;
+            }
+        }
 
         const text = await aiChat(
             SYSTEM_PROMPT,
-            messages.map((m: { role: string; content: string }) => ({
-                role: m.role as "user" | "assistant",
-                content: m.content,
-            }))
+            formattedMessages
         );
-
-        console.log({
-            resp: text
-        })
 
         // Extract JSON block from the response
         let content = text;
