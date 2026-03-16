@@ -252,7 +252,8 @@ export async function POST(request: NextRequest) {
 
         await transporter.sendMail({
             from: process.env.SMTP_FROM || process.env.SMTP_USER,
-            to: clientEmail || undefined,
+            to: adminEmail,
+            replyTo: clientEmail || undefined,
             subject: `[SitePlanner] New Design Request — ${projectName}${clientName ? ` (${clientName})` : ""}`,
             html,
             attachments,
