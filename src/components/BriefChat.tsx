@@ -24,6 +24,7 @@ export function BriefChat({ projectId }: BriefChatProps) {
     const { selectedProject } = useProjectStore();
     const [input, setInput] = useState("");
     const scrollRef = useRef<HTMLDivElement>(null);
+    const messagesEndRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const router = useRouter();
 
@@ -87,9 +88,14 @@ export function BriefChat({ projectId }: BriefChatProps) {
 
     useEffect(() => {
         if (scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+            const viewport = scrollRef.current.querySelector('[data-radix-scroll-area-viewport]') || scrollRef.current.querySelector('[data-slot="scroll-area-viewport"]');
+            if (viewport) {
+                viewport.scrollTo({ top: viewport.scrollHeight, behavior: "smooth" });
+            } else {
+                messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
         }
-    }, [messages]);
+    }, [messages, streaming]);
 
     const handleSend = (text?: string) => {
         const messageText = text || input.trim();
@@ -293,6 +299,7 @@ export function BriefChat({ projectId }: BriefChatProps) {
                             </div>
                         </motion.div>
                     )}
+                    <div ref={messagesEndRef} />
                 </div>
             </ScrollArea>
 
