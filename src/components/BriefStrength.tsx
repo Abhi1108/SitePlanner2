@@ -8,7 +8,7 @@ import { Info } from "lucide-react";
 const BRIEF_KEYS = [
     "client", "businessType", "showcase", "services", "audience",
     "pages", "designStyle", "features", "timeline",
-    "goals", "competitors", "tone", "siteLanguage", "budget",
+    "goals", "competitors", "tone", "budget",
 ];
 
 function formatValue(value: unknown): string | null {

@@ -24,7 +24,6 @@ const briefFields: BriefField[] = [
     { key: "features", label: "Features", icon: <Zap className="h-4 w-4" /> },
     { key: "competitors", label: "Competitors / Inspiration", icon: <Eye className="h-4 w-4" /> },
     { key: "tone", label: "Tone & Voice", icon: <MessageCircle className="h-4 w-4" /> },
-    { key: "siteLanguage", label: "Site Language", icon: <Languages className="h-4 w-4" /> },
     { key: "budget", label: "Budget", icon: <DollarSign className="h-4 w-4" /> },
     { key: "timeline", label: "Timeline", icon: <Clock className="h-4 w-4" /> },
 ];
