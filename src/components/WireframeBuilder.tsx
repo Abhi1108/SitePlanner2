@@ -217,18 +217,18 @@ export function WireframeBuilder({ projectId }: WireframeBuilderProps) {
     return (
         <div className="h-[calc(100vh-10rem)] flex flex-col">
             {/* Top bar */}
-            <div className="flex items-center justify-between mb-4 shrink-0">
-                <div className="flex items-center gap-2">
-                    <h2 className="text-lg font-semibold text-gray-900">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-semibold text-gray-900 whitespace-nowrap">
                         Wireframes
                     </h2>
                     <WireframeThemePicker theme={theme} onThemeChange={setTheme} />
-                    <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                    <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full whitespace-nowrap">
                         {wireframes.length}{" "}
                         {wireframes.length === 1 ? "page" : "pages"}
                     </span>
-                </div>
-                <div className="flex gap-2">
+                 </div>
+                <div className="flex flex-wrap items-center gap-2">
                     <Button
                         onClick={() => setCreateDialogOpen(true)}
                         size="sm"
@@ -247,8 +247,8 @@ export function WireframeBuilder({ projectId }: WireframeBuilderProps) {
                 </div>
             </div>
 
-            {/* Pages grid — horizontal scroll */}
-            <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
+            {/* Pages grid — horizontal scroll on desktop, vertical on mobile */}
+            <div className="flex-1 min-h-0 overflow-auto md:overflow-y-hidden md:overflow-x-auto">
                 {wireframes.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-3">
                         <Layout className="h-12 w-12 text-gray-300" />
@@ -263,7 +263,7 @@ export function WireframeBuilder({ projectId }: WireframeBuilderProps) {
                         </Button>
                     </div>
                 ) : (
-                    <div className="flex gap-5 h-full pb-2">
+                    <div className="flex flex-col md:flex-row gap-5 md:h-full pb-10 md:pb-2">
                         <AnimatePresence>
                             {wireframes.map((wf, index) => (
                                 <PageColumn
@@ -464,7 +464,7 @@ function PageColumn({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -20 }}
             transition={{ duration: 0.25, delay: index * 0.08 }}
-            className="w-72 shrink-0 flex flex-col h-full"
+            className="w-full md:w-72 shrink-0 flex flex-col h-[70vh] md:h-full"
         >
             {/* Page header */}
             <div className="flex items-center justify-between mb-2 px-1">

@@ -198,16 +198,16 @@ export function SitemapEditor({ projectId }: SitemapEditorProps) {
             className="h-[calc(100vh-10rem)] flex flex-col"
         >
             {/* Top bar */}
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div className="flex items-center gap-2">
-                    <h2 className="text-lg font-semibold text-gray-900">
+                    <h2 className="text-lg font-semibold text-gray-900 whitespace-nowrap">
                         Sitemap & Structure
                     </h2>
-                    <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                    <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full whitespace-nowrap">
                         {pages.length} {pages.length === 1 ? "page" : "pages"}
                     </span>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <Button
                         onClick={() => setAddDialogOpen(true)}
                         size="sm"

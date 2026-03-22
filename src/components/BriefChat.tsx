@@ -19,7 +19,7 @@ interface BriefChatProps {
 }
 
 export function BriefChat({ projectId }: BriefChatProps) {
-    const { messages, briefContent, loading, streaming, sendMessage, startConversation, clearBrief } =
+    const { messages, briefContent, loading, streaming, sendMessage, startConversation, clearBrief, projectId: storeProjectId, setProjectId } =
         useBriefStore();
     const { selectedProject } = useProjectStore();
     const [input, setInput] = useState("");
@@ -34,10 +34,13 @@ export function BriefChat({ projectId }: BriefChatProps) {
     useEffect(() => {
         setInitialFetchDone(false);
         initializationStarted.current = false;
-        clearBrief();
+        if (storeProjectId !== projectId) {
+            clearBrief();
+            setProjectId(projectId);
+        }
         // No DB to fetch from — mark as done immediately
         setInitialFetchDone(true);
-    }, [projectId, clearBrief]);
+    }, [projectId, storeProjectId, clearBrief, setProjectId]);
 
     useEffect(() => {
         if (

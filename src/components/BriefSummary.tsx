@@ -57,7 +57,7 @@ export function BriefSummary() {
                     </div>
                     <h2 className="text-base font-semibold text-gray-900">Brief Summary</h2>
                 </div>
-                <div className="w-[30%]">
+                <div className="flex items-center justify-end flex-shrink min-w-0">
                     <BriefStrength />
                 </div>
             </div>

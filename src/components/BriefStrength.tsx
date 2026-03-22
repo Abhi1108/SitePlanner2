@@ -43,11 +43,11 @@ export function BriefStrength() {
     const strength = useBriefStrength();
 
     return (
-        <div className="flex items-center gap-3 max-w-[30%]">
+        <div className="flex items-center justify-end gap-2 md:gap-3">
             <span className={`text-xs font-medium whitespace-nowrap ${strength.textColor}`}>
-                {strength.label} Brief
+                {strength.label} <span className="hidden sm:inline">Brief</span>
             </span>
-            <div className="w-24 h-1.5 rounded-full bg-zinc-800/80 overflow-hidden shrink-0">
+            <div className="w-16 md:w-24 h-1.5 rounded-full bg-zinc-200 overflow-hidden shrink-0">
                 <motion.div
                     className={`h-full rounded-full bg-gradient-to-r ${strength.color}`}
                     initial={{ width: 0 }}
@@ -58,7 +58,7 @@ export function BriefStrength() {
             <TooltipProvider>
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <button className="text-zinc-500 hover:text-zinc-300 transition-colors shrink-0">
+                        <button className="text-zinc-400 hover:text-zinc-600 transition-colors shrink-0">
                             <Info className="h-3.5 w-3.5" />
                         </button>
                     </TooltipTrigger>
