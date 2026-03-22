@@ -90,7 +90,7 @@ export default function ProjectLayout({
     ];
 
     return (
-        <div className="h-screen bg-white text-gray-900 flex flex-col overflow-hidden">
+        <div className="min-h-screen md:h-screen bg-white text-gray-900 flex flex-col md:overflow-hidden">
 
             {/* Top bar */}
             <motion.header
@@ -183,7 +183,7 @@ export default function ProjectLayout({
             </motion.header>
 
             {/* Content area */}
-            <main className="flex-1 min-h-0 px-10 py-6 w-full">{children}</main>
+            <main className="flex-1 min-h-0 px-4 md:px-10 py-6 w-full">{children}</main>
 
             {/* Edit dialog */}
             <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
