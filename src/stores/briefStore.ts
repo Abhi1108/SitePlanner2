@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { ChatMessage } from "./projectStore";
 
 interface BriefStore {
+    projectId: string | null;
     messages: ChatMessage[];
     briefContent: Record<string, unknown>;
     loading: boolean;
@@ -15,15 +16,20 @@ interface BriefStore {
     // UI state for replying to specific fields
     chatInputFocusText: string | null;
     setChatInputFocusText: (text: string | null) => void;
+    
+    setProjectId: (id: string | null) => void;
 }
 
 export const useBriefStore = create<BriefStore>((set, get) => ({
+    projectId: null,
     messages: [],
     briefContent: {},
     loading: false,
     streaming: false,
     error: null,
     chatInputFocusText: null,
+
+    setProjectId: (id) => set({ projectId: id }),
 
     setChatInputFocusText: (text) => set({ chatInputFocusText: text }),
 
@@ -155,5 +161,5 @@ TASK:
         }
     },
 
-    clearBrief: () => set({ messages: [], briefContent: {}, error: null }),
+    clearBrief: () => set({ projectId: null, messages: [], briefContent: {}, error: null }),
 }));
