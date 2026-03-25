@@ -12,6 +12,14 @@ export default function CreateProjectPage() {
   const createProject = useProjectStore((s) => s.createProject);
   const router = useRouter();
 
+  const scrollToMain = () => {
+    const container = document.getElementById("main-scroll-container");
+    const mainContent = document.getElementById("main-content");
+    if (container && mainContent) {
+      container.scrollTo({ top: mainContent.offsetTop, behavior: "smooth" });
+    }
+  };
+
   const handleCreate = () => {
     if (!name.trim()) return;
     setCreating(true);
@@ -90,6 +98,7 @@ export default function CreateProjectPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleCreate()}
+            onClick={scrollToMain}
             autoFocus
             style={{
               flex: 1,
@@ -118,6 +127,7 @@ export default function CreateProjectPage() {
             placeholder="Description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
+            onClick={scrollToMain}
             rows={4}
             style={{
               flex: 1,
