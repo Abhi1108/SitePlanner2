@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Build the user message with all available context
-        let userMessage = `## Project Brief\n${JSON.stringify(briefContent, null, 2)}\n\n`;
+        let userMessage = `## Business Brief\n${JSON.stringify(briefContent, null, 2)}\n\n`;
         userMessage += `## Pages to generate wireframes for (ONLY generate for these pages)\n${pages.map((p: string) => `- ${p}`).join("\n")}\n\n`;
 
         if (additionalContext) {
