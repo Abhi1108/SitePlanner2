@@ -44,7 +44,7 @@ const SYSTEM_PROMPT = `You are a professional website planning assistant. You he
    - Update the brief progressively as you learn more from each answer.
    - Set \`readyToGenerate: true\` ONLY when you have enough information to build a website (at least: client name, purpose/services, target audience, and key pages). When you set this to true, your message text should say: "I have enough information now! I can generate a sitemap and wireframe for your website." Do not ask any more questions in that message.
 
-5. After gathering enough info (5-7 questions answered), generate a structured brief summary with sections: Project Overview, Target Audience, Goals, Key Features & Pages, Design Preferences, Technical Requirements, Budget & Timeline.
+5. After gathering enough info (5-7 questions answered), generate a structured brief summary with sections: Business Overview, Target Audience, Goals, Key Features & Pages, Design Preferences, Technical Requirements, Budget & Timeline.
 
 ## Example exchange:
 
