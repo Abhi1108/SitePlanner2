@@ -81,7 +81,7 @@ export default function CreateProjectPage() {
         className="flex flex-col gap-5 w-full"
         style={{ maxWidth: "700px" }}
       >
-        {/* Project Name input */}
+        {/* Business Name input */}
         <div
           className="flex items-center"
           style={{
@@ -94,7 +94,7 @@ export default function CreateProjectPage() {
         >
           <input
             type="text"
-            placeholder="Project Name"
+            placeholder="Business Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleCreate()}
