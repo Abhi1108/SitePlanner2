@@ -16,7 +16,7 @@ interface BriefStore {
     // UI state for replying to specific fields
     chatInputFocusText: string | null;
     setChatInputFocusText: (text: string | null) => void;
-    
+
     setProjectId: (id: string | null) => void;
 }
 
@@ -113,7 +113,7 @@ TASK:
                 content: m.content,
             }));
             if (isFirstMessage && (briefContent.client || briefContent.businessType)) {
-                const context = `[Context: Project name is "${briefContent.client || ""}". Description: "${briefContent.businessType || ""}". Use this info and skip questions about name and business type.]\n\n${message}`;
+                const context = `[Context: Business name is "${briefContent.client || ""}". Description: "${briefContent.businessType || ""}". Use this info and skip questions about name and business type.]\n\n${message}`;
                 aiMessages = [{ role: "user" as const, content: context }];
             }
 
