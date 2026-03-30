@@ -198,6 +198,17 @@ export function SubmitToAdminDialog() {
 
     return (
         <>
+            <style dangerouslySetInnerHTML={{
+                __html: `
+                @keyframes icon-vibrate {
+                    0%, 85%, 100% { transform: rotate(0deg) scale(1); }
+                    88% { transform: rotate(-12deg) scale(1.1); }
+                    91% { transform: rotate(12deg) scale(1.15); }
+                    94% { transform: rotate(-12deg) scale(1.15); }
+                    97% { transform: rotate(12deg) scale(1.1); }
+                }
+            ` }} />
+
             {/* Hidden off-screen renderer for capture */}
             <WireframeExportRenderer
                 ref={exportRef}
@@ -209,15 +220,26 @@ export function SubmitToAdminDialog() {
 
             {/* Trigger button — only visible when canSubmit */}
             {canSubmit && (
-                <Button
-                    size="sm"
-                    onClick={() => setOpen(true)}
-                    className="gap-2 text-white shadow-lg shadow-[#212cff]/20 transition-all"
-                    style={{ backgroundColor: '#212cff' }}
-                >
-                    <Send className="h-3.5 w-3.5" />
-                    Request Design
-                </Button>
+                <div className="relative inline-flex group">
+                    {/* The small, subtle background ping ripple */}
+                    <div className="absolute inset-[4px] rounded-md border-2 border-emerald-400 animate-ping opacity-60 duration-[2000ms] pointer-events-none"></div>
+
+                    <button
+                        onClick={() => setOpen(true)}
+                        className="relative inline-flex h-9 items-center justify-center overflow-hidden rounded-lg p-[1.5px] shadow-lg shadow-emerald-500/40 hover:scale-105 transition-transform focus:outline-none focus:ring-2 focus:ring-emerald-400/50 z-10"
+                    >
+                        {/* The tracing "dot" and border sweep */}
+                        <span className="absolute inset-[-1000%] animate-[spin_2.5s_linear_infinite] bg-[conic-gradient(from_90deg_at_50%_50%,#059669_0%,#34d399_80%,#ffffff_100%)]" />
+
+                        {/* Inner solid button background */}
+                        <span className="inline-flex h-full w-full cursor-pointer items-center justify-center rounded-[6px] gap-2 bg-emerald-600 px-3 py-1 text-sm font-semibold text-white transition-colors group-hover:bg-emerald-500/95 relative z-10 backdrop-blur-3xl">
+                            <span style={{ animation: 'icon-vibrate 2.3s cubic-bezier(0.4, 0, 0.2, 1) infinite' }}>
+                                <Send className="h-3.5 w-3.5" />
+                            </span>
+                            Request Design
+                        </span>
+                    </button>
+                </div>
             )}
 
             <Dialog open={open} onOpenChange={handleOpenChange}>

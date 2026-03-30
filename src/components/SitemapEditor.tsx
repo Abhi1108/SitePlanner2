@@ -25,7 +25,9 @@ import {
     ArrowUp,
     ArrowDown,
 } from "lucide-react";
+import { LayoutList, GitMerge } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { SitemapChartView } from "./SitemapChartView";
 
 interface SitemapEditorProps {
     projectId: string;
@@ -55,6 +57,8 @@ export function SitemapEditor({ projectId }: SitemapEditorProps) {
     const [newPageName, setNewPageName] = useState("");
     const [sectionTitle, setSectionTitle] = useState("");
     const [sectionDescription, setSectionDescription] = useState("");
+
+    const [viewMode, setViewMode] = useState<"list" | "chart">("list");
 
     const [expandedPages, setExpandedPages] = useState<Set<number>>(new Set());
     const autoGenTriggered = useRef(false);
@@ -233,10 +237,38 @@ export function SitemapEditor({ projectId }: SitemapEditorProps) {
                 </div>
             </div>
 
-            {/* Pages list */}
-            <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4">
+            {/* View Toggle */}
+            <div className="flex justify-start mb-4">
+                <div className="bg-gray-100 p-1 rounded-lg inline-flex items-center gap-1 border border-gray-200">
+                    <button
+                        onClick={() => setViewMode("list")}
+                        className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center gap-2 transition-all ${
+                            viewMode === "list"
+                                ? "bg-white text-[#212cff] shadow-sm"
+                                : "text-gray-500 hover:text-gray-900 hover:bg-gray-200/50"
+                        }`}
+                    >
+                        <LayoutList className="h-4 w-4" />
+                        List View
+                    </button>
+                    <button
+                        onClick={() => setViewMode("chart")}
+                        className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center gap-2 transition-all ${
+                            viewMode === "chart"
+                                ? "bg-white text-[#212cff] shadow-sm"
+                                : "text-gray-500 hover:text-gray-900 hover:bg-gray-200/50"
+                        }`}
+                    >
+                        <GitMerge className="h-4 w-4" />
+                        Chart View
+                    </button>
+                </div>
+            </div>
+
+            {/* Pages list / Chart View */}
+            <div className={`flex-1 min-h-0 ${viewMode === "list" ? "overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4" : ""}`}>
                 {pages.length === 0 && !aiLoading ? (
-                    <div className="flex flex-col items-center justify-center h-[40vh] text-gray-400 gap-3">
+                    <div className="flex flex-col items-center justify-center h-[40vh] text-gray-400 gap-3 border border-gray-200 bg-gray-50 rounded-xl">
                         <FileText className="h-12 w-12 text-gray-300" />
                         <p className="text-sm">No sitemap yet</p>
                         <Button
@@ -248,7 +280,7 @@ export function SitemapEditor({ projectId }: SitemapEditorProps) {
                             <Sparkles className="h-4 w-4" /> Generate with AI
                         </Button>
                     </div>
-                ) : (
+                ) : viewMode === "list" ? (
                     <div className="space-y-4">
                         <AnimatePresence initial={false}>
                             {pages.map((page, pageIndex) => (
@@ -267,6 +299,8 @@ export function SitemapEditor({ projectId }: SitemapEditorProps) {
                             ))}
                         </AnimatePresence>
                     </div>
+                ) : (
+                    <SitemapChartView pages={pages} />
                 )}
             </div>
 
