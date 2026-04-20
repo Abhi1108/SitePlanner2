@@ -9,12 +9,13 @@ const SYSTEM_PROMPT = `You are an expert web designer and information architect.
 2. Generate a "pages" array. Each page has a "name" and "sections" array.
 3. Each section must have:
    - "title": A descriptive section heading (e.g., "Welcome to [Brand]", "Our Services", "Get Started Today")
-   - "description": A detailed paragraph describing the section's layout, content, alignment, and purpose. Be specific about column layouts, element types (hero, carousel, accordion, form, icon boxes, CTA buttons), text alignment, and the section's role on the page.
+   - "description": A detailed paragraph describing the section's layout, content, alignment, and purpose. Be specific.
 4. Generate sections that are appropriate for the type of website described in the brief.
-5. Every page MUST include a Footer section as the last section.
-6. The Home page should typically have 5-8 sections. Other pages should have 3-6 sections.
-7. Do NOT assume or invent information not present in the brief. Base everything on what is explicitly stated.
-8. Section descriptions should mention:
+5. STRICT RULE: DO NOT add global elements like "Header", "Navigation", or "Footer" to ANY page. These are managed globally by the app. Only generate unique, page-specific content blocks.
+6. STRICT RULE: DO NOT put a "Hero" section on every page. Typically only the Home/Landing page has a large Hero. Secondary pages should have a simple page header or just dive directly into their content (e.g., Contact form, Pricing table).
+7. The Home page should typically have 4-6 sections. Other pages should have 2-4 focused sections.
+8. Do NOT assume or invent information not present in the brief. Base everything on what is explicitly stated.
+9. Section descriptions should mention:
    - Layout (full-width, two-column, three-column, single-column)
    - Element types (background image, icon boxes, carousel, form, accordion, pricing table, etc.)
    - Text alignment (center, left, right)
@@ -33,10 +34,6 @@ const SYSTEM_PROMPT = `You are an expert web designer and information architect.
         {
           "title": "Our Services",
           "description": "This section is laid out in three columns, each featuring an icon box and a brief description of the services offered. Text is aligned left. It provides a quick overview of the services, helping users understand the core offerings at a glance."
-        },
-        {
-          "title": "Footer",
-          "description": "The footer section serves as a comprehensive resource hub, providing quick access to essential information such as contact details, privacy policies, and links to key pages. It enhances user experience by ensuring visitors can easily navigate to important sections."
         }
       ]
     }

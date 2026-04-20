@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { aiChat } from "@/lib/aiProvider";
+import { aiChatPro } from "@/lib/aiProvider";
 
 const SYSTEM_PROMPT = `You are a professional color theme designer for websites. 
 Given a project brief, generate a harmonious, professional color palette for a website wireframe.
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
 
         const userMessage = `Generate a website color theme based on this project brief:\n\n${JSON.stringify(briefContent, null, 2)}`;
 
-        const text = await aiChat(SYSTEM_PROMPT, [
+        const text = await aiChatPro(SYSTEM_PROMPT, [
             { role: "user", content: userMessage },
         ]);
 
