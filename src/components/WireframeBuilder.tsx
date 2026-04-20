@@ -56,6 +56,17 @@ const SECTION_TYPES = [
     { type: "team", label: "Team" },
     { type: "logo_cloud", label: "Logo Cloud" },
     { type: "footer", label: "Footer" },
+    { type: "accordion", label: "Accordion" },
+    { type: "social_links", label: "Social Links" },
+    { type: "video", label: "Video" },
+    { type: "timeline", label: "Timeline" },
+    { type: "newsletter", label: "Newsletter" },
+    { type: "banner", label: "Banner" },
+    { type: "services", label: "Services" },
+    { type: "blog", label: "Blog" },
+    { type: "comparison", label: "Comparison" },
+    { type: "tabs", label: "Tabs" },
+    { type: "portfolio", label: "Portfolio" },
 ];
 
 interface WireframeBuilderProps {
@@ -512,14 +523,14 @@ function PageColumn({
             >
                 {wireframe.sections.length > 0 ? (
                     <div>
-                        {wireframe.sections.map((section) => (
+                        {wireframe.sections.map((section, sectionIndex) => (
                             <div key={section.id} className="group relative">
                                 <WireframeBlock section={section} theme={theme} />
                                 {/* Delete/Edit/Move section overlay */}
                                 <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-white/90 border border-gray-100 rounded-md p-0.5">
                                     <button
                                         onClick={() => onMoveSection(section.id, "up")}
-                                        disabled={index === 0}
+                                        disabled={sectionIndex === 0}
                                         className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30"
                                         title="Move Up"
                                     >
@@ -527,7 +538,7 @@ function PageColumn({
                                     </button>
                                     <button
                                         onClick={() => onMoveSection(section.id, "down")}
-                                        disabled={index === wireframe.sections.length - 1}
+                                        disabled={sectionIndex === wireframe.sections.length - 1}
                                         className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30"
                                         title="Move Down"
                                     >

@@ -2,7 +2,7 @@
 
 import { useBriefStore } from "@/stores/briefStore";
 import { motion } from "framer-motion";
-import { FileText, User, Globe, Layout, Palette, Zap, Clock, Sparkles, Target, Eye, MessageCircle, DollarSign, Briefcase, Languages, Reply } from "lucide-react";
+import { FileText, User, Globe, Layout, Palette, Zap, Clock, Sparkles, Target, Eye, MessageCircle, DollarSign, Briefcase, Reply } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { BriefStrength } from "@/components/BriefStrength";
 

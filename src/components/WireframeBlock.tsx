@@ -226,35 +226,30 @@ function HeroBlock({ label }: { label: string }) {
     );
 }
 
-function ContentBlock({ label }: { label: string }) {
+function ContentBlock({ label, description }: { label: string; description?: string }) {
+    // Generate a natural-sounding contextual button name based on label keywords
+    let buttonText = "Learn More";
+    const lowerLabel = label.toLowerCase();
+    
+    if (lowerLabel.includes("start") || lowerLabel.includes("try") || lowerLabel.includes("join")) buttonText = "Get Started";
+    else if (lowerLabel.includes("about") || lowerLabel.includes("story") || lowerLabel.includes("team")) buttonText = "Read Our Story";
+    else if (lowerLabel.includes("feature")) buttonText = "View Features";
+    else if (lowerLabel.includes("contact") || lowerLabel.includes("touch")) buttonText = "Contact Us";
+
     return (
-        <div className="px-5 py-6 flex gap-5 items-start" style={{ background: "var(--wf-bg, #1e293b)" }}>
+        <div className="px-5 py-6 flex gap-5 items-start" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <div className="flex-1 space-y-2">
-                <p className="text-[7px] text-amber-400 uppercase tracking-widest font-semibold">About Us</p>
-                <h4 className="text-[11px] font-bold text-white leading-snug">{label}</h4>
-                <p className="text-[7px] text-slate-400 leading-relaxed">
-                    We are a passionate team dedicated to delivering exceptional results. With years of experience and a commitment to excellence, we help businesses thrive in today&apos;s competitive landscape.
+                <h4 className="text-[11px] font-bold leading-snug" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
+                <p className="text-[7px] text-slate-500 leading-relaxed italic">
+                    {description || "Generic content block used for conveying text information and maintaining user engagement."}
                 </p>
                 <div className="space-y-1">
                     <PlaceholderLine w="90%" h={4} />
                     <PlaceholderLine w="75%" h={4} />
+                    <PlaceholderLine w="85%" h={4} />
                 </div>
-                <div className="flex gap-3 mt-2">
-                    {[["✓ Expert Team", "10+ years"], ["✓ 500+ Projects", "Delivered"], ["✓ 98%", "Satisfaction"]].map(([title, sub]) => (
-                        <div key={title} className="flex items-center gap-1.5">
-                            <div className="w-6 h-6 rounded-lg bg-slate-700 border border-slate-600 flex items-center justify-center shrink-0">
-                                <FeatureIcon index={0} />
-                            </div>
-                            <div>
-                                <p className="text-[7px] font-semibold text-white">{title}</p>
-                                <p className="text-[6px] text-slate-500">{sub}</p>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-                <div className="flex gap-2 mt-1">
-                    <Btn text="Learn More" variant="primary" />
-                    <Btn text="Our Story" variant="outline" />
+                <div className="flex gap-2 mt-3">
+                    <Btn text={buttonText} variant="primary" />
                 </div>
             </div>
             <PlaceholderImage className="w-28 h-24 shrink-0" />
@@ -788,6 +783,281 @@ function NewsletterBlock({ label }: { label: string }) {
     );
 }
 
+/* ─── New section types (batch 2) ───────────────────────────── */
+
+function BannerBlock({ label }: { label: string }) {
+    return (
+        <div
+            className="px-5 py-2.5 flex items-center justify-between"
+            style={{ background: "var(--wf-accent, #6366f1)" }}
+        >
+            <div className="flex items-center gap-2">
+                <div className="w-3.5 h-3.5 rounded-full bg-white/30 flex items-center justify-center shrink-0">
+                    <span className="text-[7px] text-white font-bold">!</span>
+                </div>
+                <span className="text-[8px] font-semibold text-white">{label}</span>
+            </div>
+            <div className="flex items-center gap-2">
+                <div className="h-4 px-2 rounded bg-white/20 flex items-center">
+                    <span className="text-[7px] text-white font-medium">Learn More →</span>
+                </div>
+                <span className="text-[8px] text-white/70 cursor-pointer">✕</span>
+            </div>
+        </div>
+    );
+}
+
+function ServicesBlock({ label }: { label: string }) {
+    const services = [
+        { title: "Strategy & Consulting", desc: "In-depth analysis and tailored roadmaps to accelerate your business growth.", tag: "Popular" },
+        { title: "Design & Branding", desc: "Distinctive visual identities that resonate with your audience and stand out.", tag: null },
+        { title: "Development & Build", desc: "Scalable, performant solutions built with modern technologies and best practices.", tag: null },
+        { title: "Support & Growth", desc: "Ongoing optimisation, monitoring, and support to keep your product thriving.", tag: null },
+    ];
+    return (
+        <div className="px-5 py-6" style={{ background: "var(--wf-surface, #ffffff)" }}>
+            <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">What We Do</p>
+            <h4 className="text-[11px] font-bold text-center mb-4" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
+            <div className="grid grid-cols-2 gap-2.5">
+                {services.map((s, i) => (
+                    <div key={i} className="flex flex-col gap-1.5 p-3 rounded-xl border border-slate-100 bg-slate-50 relative">
+                        {s.tag && (
+                            <span className="absolute top-2 right-2 text-[6px] px-1.5 py-0.5 rounded-full font-semibold text-white" style={{ background: "var(--wf-accent, #6366f1)" }}>{s.tag}</span>
+                        )}
+                        <div className="w-6 h-6 rounded-lg bg-slate-800 flex items-center justify-center">
+                            <FeatureIcon index={i} />
+                        </div>
+                        <p className="text-[8px] font-bold text-slate-800 pr-8">{s.title}</p>
+                        <p className="text-[7px] text-slate-500 leading-relaxed">{s.desc}</p>
+                        <div className="mt-auto pt-1">
+                            <span className="text-[7px] font-semibold" style={{ color: "var(--wf-accent, #6366f1)" }}>Learn more →</span>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+function BlogBlock({ label }: { label: string }) {
+    const posts = [
+        { category: "Product", title: "Introducing Our New AI-Powered Dashboard", date: "Apr 12, 2025", readTime: "4 min" },
+        { category: "Design", title: "The Future of UX in Enterprise Software", date: "Apr 8, 2025", readTime: "6 min" },
+        { category: "Engineering", title: "How We Scaled to 1M Requests Per Day", date: "Mar 29, 2025", readTime: "8 min" },
+    ];
+    return (
+        <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
+            <div className="flex items-end justify-between mb-3">
+                <div>
+                    <p className="text-[7px] text-slate-400 uppercase tracking-widest mb-0.5 font-semibold">Latest News</p>
+                    <h4 className="text-[10px] font-bold" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
+                </div>
+                <Btn text="View All →" variant="outline" />
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+                {posts.map((p, i) => (
+                    <div key={i} className="flex flex-col gap-1.5 rounded-xl overflow-hidden border border-slate-100">
+                        <PlaceholderImage className="w-full h-16" />
+                        <div className="p-2 flex flex-col gap-1 flex-1">
+                            <span className="text-[6px] font-bold uppercase tracking-wider" style={{ color: "var(--wf-accent, #6366f1)" }}>{p.category}</span>
+                            <p className="text-[8px] font-semibold text-slate-800 leading-snug">{p.title}</p>
+                            <div className="mt-auto flex items-center justify-between pt-1 border-t border-slate-100">
+                                <span className="text-[6px] text-slate-400">{p.date}</span>
+                                <span className="text-[6px] text-slate-400">{p.readTime} read</span>
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+function ComparisonBlock({ label }: { label: string }) {
+    const columns = ["Feature", "Basic", "Pro", "Enterprise"];
+    const rows = [
+        ["Users", "1", "Up to 10", "Unlimited"],
+        ["Storage", "5 GB", "50 GB", "Unlimited"],
+        ["API Access", "✗", "✓", "✓"],
+        ["Priority Support", "✗", "✗", "✓"],
+        ["Custom Domain", "✗", "✓", "✓"],
+        ["SSO / 2FA", "✗", "✗", "✓"],
+    ];
+    return (
+        <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
+            <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">Compare Plans</p>
+            <h4 className="text-[10px] font-bold text-center mb-3" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
+            <div className="rounded-xl border border-slate-200 overflow-hidden">
+                <div className="grid" style={{ gridTemplateColumns: "2fr 1fr 1fr 1fr" }}>
+                    {columns.map((col, i) => (
+                        <div
+                            key={i}
+                            className={`py-1.5 px-2.5 text-[7px] font-bold border-b border-slate-200 ${
+                                i === 2 ? "text-white" : "text-slate-700 bg-slate-50"
+                            }`}
+                            style={i === 2 ? { background: "var(--wf-accent, #6366f1)" } : {}}
+                        >
+                            {col}
+                        </div>
+                    ))}
+                    {rows.map((row, ri) =>
+                        row.map((cell, ci) => (
+                            <div
+                                key={`${ri}-${ci}`}
+                                className={`py-1.5 px-2.5 text-[7px] border-b border-slate-100 last:border-0 ${
+                                    ci === 0 ? "font-medium text-slate-600 bg-slate-50" :
+                                    ci === 2 ? "text-center font-semibold" :
+                                    "text-center text-slate-500"
+                                } ${cell === "✓" ? "text-emerald-500" : cell === "✗" ? "text-slate-300" : ""}`}
+                                style={ci === 2 && cell === "✓" ? { color: "var(--wf-accent, #6366f1)" } : {}}
+                            >
+                                {cell}
+                            </div>
+                        ))
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function TabsBlock({ label }: { label: string }) {
+    const tabs = ["Overview", "Features", "Integrations", "Security"];
+    return (
+        <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
+            <h4 className="text-[10px] font-bold mb-3" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
+            {/* Tab bar */}
+            <div className="flex gap-0 border-b border-slate-200 mb-3">
+                {tabs.map((t, i) => (
+                    <div
+                        key={i}
+                        className={`px-3 py-1.5 text-[8px] font-semibold cursor-pointer border-b-2 -mb-px ${
+                            i === 0
+                                ? "border-b-2 text-white rounded-t-md"
+                                : "border-transparent text-slate-400 hover:text-slate-600"
+                        }`}
+                        style={i === 0 ? { background: "var(--wf-accent, #6366f1)", borderColor: "var(--wf-accent, #6366f1)" } : {}}
+                    >
+                        {t}
+                    </div>
+                ))}
+            </div>
+            {/* Tab content */}
+            <div className="flex gap-4">
+                <div className="flex-1 space-y-2">
+                    <p className="text-[8px] font-bold text-slate-800">Everything you need in one place</p>
+                    <PlaceholderLine w="100%" h={4} />
+                    <PlaceholderLine w="90%" h={4} />
+                    <PlaceholderLine w="80%" h={4} />
+                    <div className="flex gap-2 mt-2">
+                        <Btn text="Get Started" variant="primary" />
+                        <Btn text="See Demo" variant="outline" />
+                    </div>
+                </div>
+                <PlaceholderImage className="w-28 h-20 shrink-0" />
+            </div>
+        </div>
+    );
+}
+
+function PortfolioBlock({ label }: { label: string }) {
+    const projects = [
+        { title: "E-Commerce Redesign", client: "RetailCo", tags: ["UX", "Dev"] },
+        { title: "SaaS Dashboard", client: "TechCorp", tags: ["UI", "React"] },
+        { title: "Brand Identity", client: "StartupXYZ", tags: ["Brand", "Design"] },
+        { title: "Mobile App", client: "FinanceApp", tags: ["iOS", "Android"] },
+    ];
+    return (
+        <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
+            <div className="flex items-end justify-between mb-3">
+                <div>
+                    <p className="text-[7px] text-slate-400 uppercase tracking-widest mb-0.5 font-semibold">Our Work</p>
+                    <h4 className="text-[10px] font-bold" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
+                </div>
+                <Btn text="View All →" variant="outline" />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+                {projects.map((p, i) => (
+                    <div key={i} className="relative group rounded-xl overflow-hidden border border-slate-100">
+                        <PlaceholderImage className="w-full h-20" />
+                        <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/60 transition-all rounded-xl" />
+                        <div className="absolute inset-0 flex flex-col justify-end p-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <p className="text-[8px] font-bold text-white leading-tight">{p.title}</p>
+                            <p className="text-[6px] text-white/70">{p.client}</p>
+                        </div>
+                        <div className="p-2 bg-white border-t border-slate-100">
+                            <p className="text-[8px] font-semibold text-slate-800 mb-1">{p.title}</p>
+                            <div className="flex gap-1">
+                                {p.tags.map((tag) => (
+                                    <span key={tag} className="text-[6px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">{tag}</span>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/* ─── Forms and Auth ─────────────────────────────────────── */
+
+function AuthBlock({ label }: { label: string }) {
+    return (
+        <div className="px-5 py-8 flex flex-col items-center justify-center border-y border-slate-100" style={{ background: "var(--wf-surface, #f8fafc)" }}>
+            <div className="w-full max-w-[180px] p-4 rounded-xl border border-slate-200 bg-white shadow-sm flex flex-col gap-3">
+                <h4 className="text-[11px] font-bold text-center" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
+                <p className="text-[6px] text-slate-400 text-center -mt-2">Enter your credentials to continue</p>
+                
+                <div>
+                    <p className="text-[6px] text-slate-500 mb-0.5">Email Address</p>
+                    <div className="h-6 w-full rounded border border-slate-200 bg-slate-50" />
+                </div>
+                <div>
+                    <div className="flex justify-between items-center mb-0.5">
+                        <p className="text-[6px] text-slate-500">Password</p>
+                        <p className="text-[5px] text-slate-400 cursor-pointer">Forgot?</p>
+                    </div>
+                    <div className="h-6 w-full rounded border border-slate-200 bg-slate-50" />
+                </div>
+                <div className="mt-1 text-center">
+                    <div className="px-4 py-1.5 rounded text-[9px] w-full text-center font-semibold text-white cursor-pointer" style={{ background: "var(--wf-accent, #6366f1)" }}>
+                        Sign In / Register
+                    </div>
+                </div>
+                <div className="relative flex items-center justify-center mt-1 mb-1">
+                    <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-100" /></div>
+                    <span className="relative bg-white px-1 text-[5px] text-slate-400">OR</span>
+                </div>
+                <div className="h-6 w-full rounded border border-slate-200 bg-slate-50 flex items-center justify-center gap-1 cursor-pointer">
+                    <span className="text-[6px] text-slate-500 font-semibold">Continue with Google</span>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function FormBlock({ label }: { label: string }) {
+    return (
+        <div className="px-5 py-6 flex flex-col items-center" style={{ background: "var(--wf-surface, #ffffff)" }}>
+            <h4 className="text-[11px] font-bold mb-3" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
+            <div className="w-full max-w-[200px] flex flex-col gap-2">
+                <div className="flex justify-between gap-2">
+                    <div className="h-6 w-full rounded border border-slate-200 bg-slate-50" />
+                    <div className="h-6 w-full rounded border border-slate-200 bg-slate-50" />
+                </div>
+                <div className="h-6 w-full rounded border border-slate-200 bg-slate-50" />
+                <div className="h-16 w-full rounded border border-slate-200 bg-slate-50" />
+                <div>
+                    <div className="px-4 py-1.5 rounded text-[9px] w-full text-center font-semibold text-white cursor-pointer" style={{ background: "var(--wf-accent, #6366f1)" }}>
+                        Submit
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 /* ─── Default/fallback ───────────────────────────────────── */
 
 function DefaultBlock({ label, description }: { label: string; description: string }) {
@@ -822,12 +1092,20 @@ const RENDERERS: Record<string, React.FC<{ label: string; description: string }>
     team: TeamBlock,
     logo_cloud: LogoCloudBlock,
     footer: FooterBlock,
-    // New types
     accordion: AccordionBlock,
     social_links: SocialLinksBlock,
     video: VideoBlock,
     timeline: TimelineBlock,
     newsletter: NewsletterBlock,
+    auth: AuthBlock,
+    form: FormBlock,
+    // Batch 2
+    banner: BannerBlock,
+    services: ServicesBlock,
+    blog: BlogBlock,
+    comparison: ComparisonBlock,
+    tabs: TabsBlock,
+    portfolio: PortfolioBlock,
 };
 
 export function WireframeBlock({ section, theme }: WireframeBlockProps) {

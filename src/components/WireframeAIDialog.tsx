@@ -97,12 +97,18 @@ export function WireframeAIDialog({ projectId, open, onOpenChange, autoStart }: 
         if (open && autoStart && !hasAutoStarted && hasSitemap && selectedPagesList.length > 0) {
             setHasAutoStarted(true);
             setPhase("evaluating");
-            evaluateBrief(projectId, briefContent, selectedPagesList);
+            // Pass all selected sitemap pages so the AI has per-page section context from the start
+            const selectedSitemapPages = pages.filter((p) => selectedPages.has(p.name));
+            evaluateBrief(projectId, briefContent, selectedPagesList, selectedSitemapPages);
         }
     }, [open, autoStart, hasAutoStarted, hasSitemap, selectedPagesList, projectId, briefContent, evaluateBrief]);
 
     const handleStart = () => {
         if (selectedPagesList.length === 0) return;
+
+        // Filter sitemap pages to only the ones the user selected — this gives
+        // the AI per-page section context to prevent cross-page duplication
+        const selectedSitemapPages = pages.filter((p) => selectedPages.has(p.name));
 
         // Build additional context from user instructions and existing wireframes
         const selectedWireframesContext = wireframes
@@ -123,15 +129,16 @@ export function WireframeAIDialog({ projectId, open, onOpenChange, autoStart }: 
         if (context) {
             // Skip evaluation, go directly to generation with context
             setPhase("generating");
-            generateWithContext(projectId, briefContent, selectedPagesList, context);
+            generateWithContext(projectId, briefContent, selectedPagesList, context, selectedSitemapPages);
         } else {
             setPhase("evaluating");
-            evaluateBrief(projectId, briefContent, selectedPagesList);
+            evaluateBrief(projectId, briefContent, selectedPagesList, selectedSitemapPages);
         }
     };
 
     const handleSubmitAnswers = () => {
         if (!answers.trim()) return;
+        const selectedSitemapPages = pages.filter((p) => selectedPages.has(p.name));
         const context = [
             userInstructions.trim() ? `User instructions: ${userInstructions.trim()}` : "",
             answers.trim(),
@@ -139,7 +146,7 @@ export function WireframeAIDialog({ projectId, open, onOpenChange, autoStart }: 
             .filter(Boolean)
             .join("\n\n");
         setPhase("generating");
-        generateWithContext(projectId, briefContent, selectedPagesList, context);
+        generateWithContext(projectId, briefContent, selectedPagesList, context, selectedSitemapPages);
     };
 
     const handleClose = () => {
