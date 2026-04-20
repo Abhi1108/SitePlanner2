@@ -23,6 +23,7 @@ import { ArrowLeft, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { SubmitToAdminDialog } from "@/components/SubmitToAdminDialog";
 import { motion } from "framer-motion";
 import { useBriefStrength } from "@/components/BriefStrength";
+import { useBriefStore } from "@/stores/briefStore";
 
 export default function ProjectLayout({
     children,
@@ -31,7 +32,9 @@ export default function ProjectLayout({
 }) {
     const params = useParams();
     const briefStrength = useBriefStrength();
-    const briefIsStrong = briefStrength.pct >= 63;
+    const { readyToGenerate } = useBriefStore();
+    // Unlock Sitemap/Wireframes when AI confirms readiness OR when brief is 63%+ filled
+    const briefIsStrong = readyToGenerate || briefStrength.pct >= 63;
     const router = useRouter();
     const pathname = usePathname();
     const projectId = params.id as string;
