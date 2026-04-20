@@ -5,6 +5,7 @@ interface BriefStore {
     projectId: string | null;
     messages: ChatMessage[];
     briefContent: Record<string, unknown>;
+    readyToGenerate: boolean;
     loading: boolean;
     streaming: boolean;
     error: string | null;
@@ -24,6 +25,7 @@ export const useBriefStore = create<BriefStore>((set, get) => ({
     projectId: null,
     messages: [],
     briefContent: {},
+    readyToGenerate: false,
     loading: false,
     streaming: false,
     error: null,
@@ -82,6 +84,7 @@ TASK:
                 return {
                     messages: [assistantMessage],
                     briefContent: mergedBrief,
+                    readyToGenerate: data.readyToGenerate === true ? true : state.readyToGenerate,
                     streaming: false,
                 };
             });
@@ -153,6 +156,7 @@ TASK:
                 return {
                     messages: [...state.messages, assistantMessage],
                     briefContent: mergedBrief,
+                    readyToGenerate: data.readyToGenerate === true ? true : state.readyToGenerate,
                     streaming: false,
                 };
             });
@@ -161,5 +165,5 @@ TASK:
         }
     },
 
-    clearBrief: () => set({ projectId: null, messages: [], briefContent: {}, error: null }),
+    clearBrief: () => set({ projectId: null, messages: [], briefContent: {}, readyToGenerate: false, error: null }),
 }));

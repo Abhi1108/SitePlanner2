@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { WireframeData, WireframeSection } from "./projectStore";
+import type { SitemapPage } from "./sitemapStore";
 import { generateId } from "../lib/utils";
 
 interface WireframeStore {
@@ -24,8 +25,8 @@ interface WireframeStore {
     clearWireframes: () => void;
 
     // AI generation actions
-    evaluateBrief: (projectId: string, briefContent: Record<string, unknown>, pages: string[]) => Promise<void>;
-    generateWithContext: (projectId: string, briefContent: Record<string, unknown>, pages: string[], additionalContext: string) => Promise<void>;
+    evaluateBrief: (projectId: string, briefContent: Record<string, unknown>, pages: string[], sitemapPages?: SitemapPage[]) => Promise<void>;
+    generateWithContext: (projectId: string, briefContent: Record<string, unknown>, pages: string[], additionalContext: string, sitemapPages?: SitemapPage[]) => Promise<void>;
     generateForPage: (projectId: string, wireframeId: string, pageName: string, briefContent: Record<string, unknown>, pageDesc?: string) => Promise<void>;
     clearAiState: () => void;
     _bulkCreateWireframes: (projectId: string, wireframes: Array<{ pageName: string; sections: WireframeSection[] }>) => void;
@@ -124,13 +125,13 @@ export const useWireframeStore = create<WireframeStore>((set, get) => ({
 
     // ─── AI Generation Actions ─────────────────────────────────────
 
-    evaluateBrief: async (projectId: string, briefContent: Record<string, unknown>, pages: string[]) => {
+    evaluateBrief: async (projectId: string, briefContent: Record<string, unknown>, pages: string[], sitemapPages?: SitemapPage[]) => {
         set({ aiLoading: true, aiError: null, aiQuestions: null });
         try {
             const res = await fetch("/api/ai/wireframe", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ briefContent, pages }),
+                body: JSON.stringify({ briefContent, pages, sitemapPages }),
             });
             if (!res.ok) throw new Error("Failed to evaluate brief");
             const data = await res.json();
@@ -147,13 +148,13 @@ export const useWireframeStore = create<WireframeStore>((set, get) => ({
         }
     },
 
-    generateWithContext: async (projectId: string, briefContent: Record<string, unknown>, pages: string[], additionalContext: string) => {
+    generateWithContext: async (projectId: string, briefContent: Record<string, unknown>, pages: string[], additionalContext: string, sitemapPages?: SitemapPage[]) => {
         set({ aiLoading: true, aiError: null, aiQuestions: null });
         try {
             const res = await fetch("/api/ai/wireframe", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ briefContent, pages, additionalContext }),
+                body: JSON.stringify({ briefContent, pages, additionalContext, sitemapPages }),
             });
             if (!res.ok) throw new Error("Failed to generate wireframes");
             const data = await res.json();
