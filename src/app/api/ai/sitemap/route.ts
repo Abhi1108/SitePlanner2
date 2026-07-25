@@ -7,17 +7,19 @@ const RESPONSE_SCHEMA: Schema = {
     properties: {
         pages: {
             type: Type.ARRAY,
+            maxItems: "15",
             items: {
                 type: Type.OBJECT,
                 properties: {
-                    name: { type: Type.STRING },
+                    name: { type: Type.STRING, maxLength: "60" },
                     sections: {
                         type: Type.ARRAY,
+                        maxItems: "8",
                         items: {
                             type: Type.OBJECT,
                             properties: {
-                                title: { type: Type.STRING },
-                                description: { type: Type.STRING },
+                                title: { type: Type.STRING, maxLength: "120" },
+                                description: { type: Type.STRING, maxLength: "600" },
                             },
                             required: ["title", "description"],
                         },

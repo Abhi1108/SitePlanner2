@@ -13,22 +13,37 @@ const RESPONSE_SCHEMA: Schema = {
     properties: {
         content: {
             type: Type.STRING,
-            description: "The conversational reply shown to the user. Plain prose, no JSON, no code fences.",
+            description: "The conversational reply shown to the user. Plain prose, no JSON, no code fences. Two short paragraphs at most.",
+            maxLength: "1200",
         },
         suggestions: {
             type: Type.ARRAY,
             description: "Exactly 3 short quick-reply chips answering the question just asked.",
-            items: { type: Type.STRING },
+            items: { type: Type.STRING, maxLength: "80" },
+            maxItems: "3",
         },
         readyToGenerate: { type: Type.BOOLEAN },
         brief: {
             type: Type.OBJECT,
             properties: {
                 ...Object.fromEntries(
-                    BRIEF_STRING_FIELDS.map((k) => [k, { type: Type.STRING, nullable: true }])
+                    BRIEF_STRING_FIELDS.map((k) => [
+                        k,
+                        { type: Type.STRING, nullable: true, maxLength: "400" },
+                    ])
                 ),
-                pages: { type: Type.ARRAY, nullable: true, items: { type: Type.STRING } },
-                features: { type: Type.ARRAY, nullable: true, items: { type: Type.STRING } },
+                pages: {
+                    type: Type.ARRAY,
+                    nullable: true,
+                    items: { type: Type.STRING, maxLength: "60" },
+                    maxItems: "20",
+                },
+                features: {
+                    type: Type.ARRAY,
+                    nullable: true,
+                    items: { type: Type.STRING, maxLength: "80" },
+                    maxItems: "20",
+                },
             },
         },
     },

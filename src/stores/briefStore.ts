@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { ChatMessage } from "./projectStore";
+import { postJson } from "../lib/postJson";
 
 interface BriefStore {
     projectId: string | null;
@@ -50,18 +51,16 @@ TASK:
 3. Introduce yourself and ask the first most relevant question to fill in the missing gaps.
 4. Do not ask for name or description as we already know them.]`;
 
-            const res = await fetch("/api/ai/brief", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    projectId,
-                    messages: [{ role: "user", content: context }]
-                }),
+            const data = await postJson<{
+                content: string;
+                suggestions?: string[];
+                briefContent?: Record<string, unknown> | null;
+                readyToGenerate?: boolean;
+            }>("/api/ai/brief", {
+                projectId,
+                messages: [{ role: "user", content: context }],
             });
 
-            if (!res.ok) throw new Error("Failed to start conversation");
-
-            const data = await res.json();
             const assistantMessage: ChatMessage = {
                 role: "assistant",
                 content: data.content,
@@ -120,19 +119,17 @@ TASK:
                 aiMessages = [{ role: "user" as const, content: context }];
             }
 
-            const res = await fetch("/api/ai/brief", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    projectId,
-                    messages: aiMessages,
-                    currentBrief: briefContent
-                }),
+            const data = await postJson<{
+                content: string;
+                suggestions?: string[];
+                briefContent?: Record<string, unknown> | null;
+                readyToGenerate?: boolean;
+            }>("/api/ai/brief", {
+                projectId,
+                messages: aiMessages,
+                currentBrief: briefContent,
             });
 
-            if (!res.ok) throw new Error("Failed to get AI response");
-
-            const data = await res.json();
             const assistantMessage: ChatMessage = {
                 role: "assistant",
                 content: data.content,

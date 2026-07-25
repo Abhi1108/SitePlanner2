@@ -176,7 +176,18 @@ export const WireframeExportRenderer = forwardRef<
                 <div
                     key={wf.id}
                     ref={(el) => {
-                        if (el) wireframeRefs.current.set(wf.pageName, el);
+                        // Keyed by pageName, which must match what the caller
+                        // passes to generateWireframePdf. Registering a node
+                        // under an undefined key defeats that function's
+                        // "missing node" guard, so skip unnamed pages.
+                        if (!wf.pageName) return;
+                        if (el) {
+                            wireframeRefs.current.set(wf.pageName, el);
+                        } else {
+                            // Unmount: drop the stale node so a renamed or
+                            // deleted page can't leak into a later export.
+                            wireframeRefs.current.delete(wf.pageName);
+                        }
                     }}
                     style={{
                         width: 800,

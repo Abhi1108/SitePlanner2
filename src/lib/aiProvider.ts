@@ -24,7 +24,7 @@
  */
 
 import OpenAI from "openai";
-import { GoogleGenAI, ThinkingLevel, type Schema } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, FinishReason, type Schema } from "@google/genai";
 
 export type ChatMessage = { role: "user" | "assistant" | "system"; content: string };
 
@@ -38,7 +38,17 @@ export interface AiOptions {
     responseSchema?: Schema;
     /** Overrides the tier default. Lower = fewer billed thinking tokens. */
     thinkingLevel?: ThinkingLevel;
+    /** Overrides the tier default ceiling on generated tokens. */
+    maxOutputTokens?: number;
 }
+
+/**
+ * Output ceilings per tier. Measured usage is ~200 tokens for a brief turn and
+ * ~600-1000 for a 3-page wireframe, so these leave generous headroom while
+ * still bounding a runaway generation.
+ */
+const MAX_OUTPUT_STANDARD = Number(process.env.AI_MAX_OUTPUT_TOKENS) || 4096;
+const MAX_OUTPUT_PRO = Number(process.env.AI_MAX_OUTPUT_TOKENS_PRO) || 8192;
 
 function getProvider(): "openai" | "gemini" {
     const p = (process.env.AI_PROVIDER || "openai").toLowerCase();
@@ -112,6 +122,7 @@ function getGeminiClient(): GoogleGenAI {
 async function chatWithGemini(
     model: string,
     thinkingLevel: ThinkingLevel,
+    maxOutputTokens: number,
     systemPrompt: string,
     messages: ChatMessage[],
     options: AiOptions = {}
@@ -123,28 +134,48 @@ async function chatWithGemini(
         parts: [{ text: msg.content }],
     }));
 
+    // Gemini expects the conversation to open with a user turn. The brief chat
+    // stores the assistant's greeting as message[0], so drop any leading model
+    // turns rather than sending a history the API has to guess at.
+    while (geminiMessages.length > 1 && geminiMessages[0].role === "model") {
+        geminiMessages.shift();
+    }
+
+    const startedAt = Date.now();
     const response = await ai.models.generateContent({
         model,
         contents: geminiMessages,
         config: {
             systemInstruction: systemPrompt,
             thinkingConfig: { thinkingLevel: options.thinkingLevel ?? thinkingLevel },
-            ...(options.responseSchema
-                ? {
-                      responseMimeType: "application/json",
-                      responseSchema: options.responseSchema,
-                  }
-                : {}),
+            // Hard ceiling on generation. Without this a degenerate response can
+            // run to the model's own limit — we observed a ~325 KB brief reply
+            // (~80k output tokens, minutes of wall time, ~$0.20 for one call)
+            // that presented as the request simply hanging.
+            maxOutputTokens: options.maxOutputTokens ?? maxOutputTokens,
+            httpOptions: {
+                // The SDK retries by default (up to 5 attempts), so an unbounded
+                // per-request timeout compounds into a very long stall.
+                timeout: Number(process.env.AI_TIMEOUT_MS) || 60_000,
+                retryOptions: { attempts: 2 },
+            },
         },
     });
 
     // Cost visibility: thinking tokens bill at the OUTPUT rate, so a run where
     // `thoughts` dwarfs `out` is the signal to lower the thinking level.
     const u = response.usageMetadata;
+    const finish = response.candidates?.[0]?.finishReason;
     if (u) {
         console.log(
-            `[ai] ${model} in=${u.promptTokenCount ?? 0} out=${u.candidatesTokenCount ?? 0} thoughts=${u.thoughtsTokenCount ?? 0} total=${u.totalTokenCount ?? 0}`
+            `[ai] ${model} in=${u.promptTokenCount ?? 0} out=${u.candidatesTokenCount ?? 0} thoughts=${u.thoughtsTokenCount ?? 0} total=${u.totalTokenCount ?? 0} ${Date.now() - startedAt}ms finish=${finish ?? "?"}`
         );
+    }
+    if (finish === FinishReason.MAX_TOKENS) {
+        // Truncated output is usually unparseable JSON, so fail loudly here
+        // rather than letting the caller's parser throw something confusing.
+        console.error(`[ai] ${model} hit maxOutputTokens — response truncated`);
+        throw new Error("AI response exceeded the output limit");
     }
 
     return (
@@ -168,6 +199,7 @@ export async function aiChat(
         return chatWithGemini(
             process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
             resolveThinkingLevel(process.env.GEMINI_THINKING, ThinkingLevel.MINIMAL),
+            MAX_OUTPUT_STANDARD,
             systemPrompt,
             messages,
             options
@@ -193,6 +225,7 @@ export async function aiChatPro(
         return chatWithGemini(
             process.env.GEMINI_MODEL_PRO || "gemini-3.6-flash",
             resolveThinkingLevel(process.env.GEMINI_THINKING_PRO, ThinkingLevel.LOW),
+            MAX_OUTPUT_PRO,
             systemPrompt,
             messages,
             options

@@ -11,10 +11,17 @@ const SECTION_TYPES = [
     "auth", "form"
 ];
 
+/** Bounds the rendered content so a chatty model can't blow up the layout or the bill. */
+const MAX_ITEMS = 6;
+const MAX_CTAS = 3;
+
 /**
  * Schema-constrained output. Because the model can no longer emit malformed JSON,
  * this call does not need a premium model or MEDIUM thinking to stay reliable —
  * see the cost notes in src/lib/aiProvider.ts.
+ *
+ * The maxItems/maxLength bounds are load-bearing: they stop a degenerate
+ * generation from running to the model's own output limit.
  */
 const RESPONSE_SCHEMA: Schema = {
     type: Type.OBJECT,
@@ -23,7 +30,8 @@ const RESPONSE_SCHEMA: Schema = {
         questions: {
             type: Type.ARRAY,
             description: "Only when status is needs_more_info.",
-            items: { type: Type.STRING },
+            items: { type: Type.STRING, maxLength: "200" },
+            maxItems: "5",
         },
         wireframes: {
             type: Type.ARRAY,
@@ -38,25 +46,31 @@ const RESPONSE_SCHEMA: Schema = {
                             type: Type.OBJECT,
                             properties: {
                                 type: { type: Type.STRING, enum: SECTION_TYPES },
-                                label: { type: Type.STRING },
-                                description: { type: Type.STRING },
-                                eyebrow: { type: Type.STRING },
-                                body: { type: Type.STRING },
+                                label: { type: Type.STRING, maxLength: "120" },
+                                description: { type: Type.STRING, maxLength: "400" },
+                                eyebrow: { type: Type.STRING, maxLength: "60" },
+                                body: { type: Type.STRING, maxLength: "300" },
                                 items: {
                                     type: Type.ARRAY,
+                                    maxItems: String(MAX_ITEMS),
                                     items: {
                                         type: Type.OBJECT,
                                         properties: {
-                                            title: { type: Type.STRING },
-                                            desc: { type: Type.STRING },
+                                            title: { type: Type.STRING, maxLength: "80" },
+                                            desc: { type: Type.STRING, maxLength: "160" },
                                         },
                                         required: ["title", "desc"],
                                     },
                                 },
-                                ctas: { type: Type.ARRAY, items: { type: Type.STRING } },
+                                ctas: {
+                                    type: Type.ARRAY,
+                                    maxItems: String(MAX_CTAS),
+                                    items: { type: Type.STRING, maxLength: "40" },
+                                },
                             },
                             required: ["type", "label", "description"],
                         },
+                        maxItems: "12",
                     },
                 },
                 required: ["pageName", "sections"],
@@ -160,10 +174,6 @@ interface SanitizedSection {
     items?: Array<{ title: string; desc: string }>;
     ctas?: string[];
 }
-
-/** Bounds the rendered content so a chatty model can't blow up the layout or the bill. */
-const MAX_ITEMS = 6;
-const MAX_CTAS = 3;
 
 function sanitizeItems(items: RawItem[] | undefined): Array<{ title: string; desc: string }> {
     if (!Array.isArray(items)) return [];
@@ -307,7 +317,12 @@ export async function POST(request: NextRequest) {
                 sections.forEach((s, idx) => { s.order = idx; });
 
                 return {
-                    pageName: wf.pageName,
+                    // pageName keys the export ref map and titles the PDF page,
+                    // so it must always be a usable string.
+                    pageName:
+                        typeof wf.pageName === "string" && wf.pageName.trim()
+                            ? wf.pageName.trim()
+                            : "Untitled Page",
                     sections
                 };
             });

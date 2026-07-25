@@ -2,6 +2,13 @@ import { create } from "zustand";
 import { WireframeData, WireframeSection } from "./projectStore";
 import type { SitemapPage } from "./sitemapStore";
 import { generateId } from "../lib/utils";
+import { postJson } from "../lib/postJson";
+
+type WireframeApiResponse = {
+    needsMoreInfo?: boolean;
+    questions?: string[];
+    wireframes?: Array<{ pageName: string; sections: WireframeSection[] }>;
+};
 
 interface WireframeStore {
     wireframes: WireframeData[];
@@ -128,19 +135,17 @@ export const useWireframeStore = create<WireframeStore>((set, get) => ({
     evaluateBrief: async (projectId: string, briefContent: Record<string, unknown>, pages: string[], sitemapPages?: SitemapPage[]) => {
         set({ aiLoading: true, aiError: null, aiQuestions: null });
         try {
-            const res = await fetch("/api/ai/wireframe", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ briefContent, pages, sitemapPages }),
+            const data = await postJson<WireframeApiResponse>("/api/ai/wireframe", {
+                briefContent,
+                pages,
+                sitemapPages,
             });
-            if (!res.ok) throw new Error("Failed to evaluate brief");
-            const data = await res.json();
 
             if (data.needsMoreInfo) {
-                set({ aiQuestions: data.questions, aiLoading: false });
+                set({ aiQuestions: data.questions ?? [], aiLoading: false });
             } else {
                 // AI generated wireframes directly — bulk-create them
-                get()._bulkCreateWireframes(projectId, data.wireframes);
+                get()._bulkCreateWireframes(projectId, data.wireframes ?? []);
                 set({ aiLoading: false });
             }
         } catch (error) {
@@ -151,20 +156,19 @@ export const useWireframeStore = create<WireframeStore>((set, get) => ({
     generateWithContext: async (projectId: string, briefContent: Record<string, unknown>, pages: string[], additionalContext: string, sitemapPages?: SitemapPage[]) => {
         set({ aiLoading: true, aiError: null, aiQuestions: null });
         try {
-            const res = await fetch("/api/ai/wireframe", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ briefContent, pages, additionalContext, sitemapPages }),
+            const data = await postJson<WireframeApiResponse>("/api/ai/wireframe", {
+                briefContent,
+                pages,
+                additionalContext,
+                sitemapPages,
             });
-            if (!res.ok) throw new Error("Failed to generate wireframes");
-            const data = await res.json();
 
             if (data.needsMoreInfo) {
-                set({ aiQuestions: data.questions, aiLoading: false });
+                set({ aiQuestions: data.questions ?? [], aiLoading: false });
                 return;
             }
 
-            get()._bulkCreateWireframes(projectId, data.wireframes);
+            get()._bulkCreateWireframes(projectId, data.wireframes ?? []);
             set({ aiLoading: false });
         } catch (error) {
             set({ aiError: (error as Error).message, aiLoading: false });
@@ -180,17 +184,11 @@ export const useWireframeStore = create<WireframeStore>((set, get) => ({
                 ? `Generate wireframe sections for the "${pageName}" page only. User instructions for this page: "${pageDesc}". You have enough context — do NOT ask questions, just generate.`
                 : `Generate wireframe sections for the "${pageName}" page only. You have enough context — do NOT ask questions, just generate.`;
 
-            const res = await fetch("/api/ai/wireframe", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    briefContent,
-                    pages: [pageName],
-                    additionalContext: contextMsg,
-                }),
+            const data = await postJson<WireframeApiResponse>("/api/ai/wireframe", {
+                briefContent,
+                pages: [pageName],
+                additionalContext: contextMsg,
             });
-            if (!res.ok) return;
-            const data = await res.json();
             if (!data.needsMoreInfo && data.wireframes?.[0]?.sections) {
                 get().updateWireframe(projectId, wireframeId, {
                     sections: data.wireframes[0].sections,
@@ -207,7 +205,16 @@ export const useWireframeStore = create<WireframeStore>((set, get) => ({
         const now = new Date().toISOString();
         const updates: WireframeData[] = [...existing];
 
-        for (const wf of wireframes) {
+        for (const raw of wireframes) {
+            // Guarantee a usable pageName: it keys the PDF export ref map, and
+            // an undefined one crashes jsPDF during "Submit to Admin".
+            const wf = {
+                ...raw,
+                pageName:
+                    typeof raw.pageName === "string" && raw.pageName.trim()
+                        ? raw.pageName.trim()
+                        : "Untitled Page",
+            };
             const existingWf = updates.find((e) => e.pageName === wf.pageName);
             if (existingWf) {
                 // Update existing wireframe sections

@@ -48,9 +48,19 @@ export async function generateWireframePdf(
     let isFirstPage = true;
 
     for (let i = 0; i < pageNames.length; i++) {
-        const name = pageNames[i];
-        const node = containerRefs.get(name);
+        const rawName = pageNames[i];
+        const node = containerRefs.get(rawName);
         if (!node) continue;
+
+        // A wireframe with no pageName registers its ref under the key
+        // `undefined`, so the lookup above still succeeds and we reach
+        // pdf.text() with a non-string — which throws "Invalid arguments
+        // passed to jsPDF.text" and takes down the whole submission.
+        // Fall back to a positional title rather than losing the export.
+        const name =
+            typeof rawName === "string" && rawName.trim()
+                ? rawName.trim()
+                : `Page ${i + 1}`;
 
         // Capture as JPEG data-url (much smaller than PNG)
         const dataUrl = await toJpeg(node, {

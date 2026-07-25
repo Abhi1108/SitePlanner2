@@ -28,6 +28,7 @@ import {
 import { LayoutList, GitMerge } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { SitemapChartView } from "./SitemapChartView";
+import { postJson } from "@/lib/postJson";
 
 interface SitemapEditorProps {
     projectId: string;
@@ -88,13 +89,7 @@ export function SitemapEditor({ projectId }: SitemapEditorProps) {
     const handleAiSuggest = async (autoSave = false) => {
         setAiLoading(true);
         try {
-            const res = await fetch("/api/ai/sitemap", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ briefContent }),
-            });
-            if (!res.ok) throw new Error("Failed to get AI suggestion");
-            const data = await res.json();
+            const data = await postJson<{ pages?: SitemapPage[] }>("/api/ai/sitemap", { briefContent });
             if (data.pages && Array.isArray(data.pages)) {
                 setPages(data.pages);
             }

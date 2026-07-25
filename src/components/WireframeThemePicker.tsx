@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { useBriefStore } from "@/stores/briefStore";
 import { Button } from "@/components/ui/button";
 import { Paintbrush, Sparkles, Loader2, Check } from "lucide-react";
+import { postJson } from "@/lib/postJson";
 
 /* ─── Theme type ─────────────────────────────────────────── */
 
@@ -136,15 +137,9 @@ export function WireframeThemePicker({
         setAiLoading(true);
         setAiError(null);
         try {
-            const res = await fetch("/api/ai/wireframe-theme", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ briefContent }),
+            const data = await postJson<{ theme: WireframeTheme }>("/api/ai/wireframe-theme", {
+                briefContent,
             });
-            const data = await res.json();
-            if (!res.ok || data.error) {
-                throw new Error(data.error || "Failed to generate theme");
-            }
             onThemeChange({ ...data.theme, id: "ai-generated" });
             setOpen(false);
         } catch (err: unknown) {
