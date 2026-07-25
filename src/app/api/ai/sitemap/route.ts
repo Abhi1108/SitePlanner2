@@ -1,5 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aiChat } from "@/lib/aiProvider";
+import { Type, type Schema } from "@google/genai";
+
+const RESPONSE_SCHEMA: Schema = {
+    type: Type.OBJECT,
+    properties: {
+        pages: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    name: { type: Type.STRING },
+                    sections: {
+                        type: Type.ARRAY,
+                        items: {
+                            type: Type.OBJECT,
+                            properties: {
+                                title: { type: Type.STRING },
+                                description: { type: Type.STRING },
+                            },
+                            required: ["title", "description"],
+                        },
+                    },
+                },
+                required: ["name", "sections"],
+            },
+        },
+    },
+    required: ["pages"],
+};
 
 const SYSTEM_PROMPT = `You are an expert web designer and information architect. Based on the project brief provided, generate a detailed sitemap with page-by-page section breakdowns.
 
@@ -50,17 +79,24 @@ Brief: ${JSON.stringify(briefContent)}
 
 Return ONLY the JSON object with the "pages" array. Each page must have detailed sections with titles and descriptions.`;
 
-        const text = await aiChat(SYSTEM_PROMPT, [
-            { role: "user" as const, content: userMessage },
-        ]);
+        const text = await aiChat(
+            SYSTEM_PROMPT,
+            [{ role: "user" as const, content: userMessage }],
+            { responseSchema: RESPONSE_SCHEMA }
+        );
 
-        // Parse the JSON from the response
-        const jsonMatch = text.match(/\{[\s\S]*\}/);
-        if (!jsonMatch) {
-            throw new Error("Invalid AI response format");
+        // responseSchema returns bare JSON; the regex is the fallback for the
+        // OpenAI-compatible path, which doesn't honour Gemini schemas.
+        let parsed;
+        try {
+            parsed = JSON.parse(text);
+        } catch {
+            const jsonMatch = text.match(/\{[\s\S]*\}/);
+            if (!jsonMatch) {
+                throw new Error("Invalid AI response format");
+            }
+            parsed = JSON.parse(jsonMatch[0]);
         }
-
-        const parsed = JSON.parse(jsonMatch[0]);
 
         if (!parsed.pages || !Array.isArray(parsed.pages)) {
             throw new Error("AI response missing pages array");

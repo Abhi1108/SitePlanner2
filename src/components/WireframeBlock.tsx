@@ -5,15 +5,78 @@ import type { WireframeTheme } from "@/components/WireframeThemePicker";
 
 /* ─── Types ──────────────────────────────────────────────── */
 
+export interface BlockItem {
+    title: string;
+    desc: string;
+}
+
 interface WireframeSectionData {
     type: string;
     label: string;
     description: string;
+    eyebrow?: string;
+    body?: string;
+    items?: BlockItem[];
+    ctas?: string[];
+}
+
+/**
+ * Props every block renderer receives. Renderers that only need a subset can
+ * declare just the fields they use — the wider type stays assignable.
+ *
+ * `description` is layout prose for humans and is NOT drawn (except by
+ * ContentBlock/DefaultBlock). Visible copy comes from label/eyebrow/body/
+ * items/ctas, which the AI fills from the project brief. When those are
+ * absent the blocks fall back to neutral grey placeholders — never to
+ * invented industry copy, which is how a pasta restaurant ended up
+ * advertising "Strategy & Consulting" and a 14-day free trial.
+ */
+interface BlockProps {
+    label: string;
+    description: string;
+    eyebrow?: string;
+    body?: string;
+    items?: BlockItem[];
+    ctas?: string[];
 }
 
 interface WireframeBlockProps {
     section: WireframeSectionData;
     theme?: WireframeTheme;
+}
+
+/* ─── Content helpers ────────────────────────────────────── */
+
+/**
+ * Returns the AI-supplied items, or `count` neutral blanks so the block keeps
+ * its shape. Blank entries render as grey bars rather than fake copy.
+ */
+function itemsOrBlanks(items: BlockItem[] | undefined, count: number): BlockItem[] {
+    if (items && items.length > 0) return items;
+    return Array.from({ length: count }, () => ({ title: "", desc: "" }));
+}
+
+/** Text when present, otherwise a grey placeholder bar of the given width. */
+function TextOrBar({
+    text,
+    w = "70%",
+    h = 6,
+    className = "",
+    style,
+}: {
+    text?: string;
+    w?: string;
+    h?: number;
+    className?: string;
+    style?: React.CSSProperties;
+}) {
+    if (text) return <span className={className} style={style}>{text}</span>;
+    return <span className="inline-block rounded-sm bg-slate-300/60 align-middle" style={{ width: w, height: h }} />;
+}
+
+/** Button labels from the brief, padded with neutral fallbacks. */
+function ctaAt(ctas: string[] | undefined, index: number, fallback: string): string {
+    return ctas?.[index]?.trim() || fallback;
 }
 
 /* ─── Primitive helpers ──────────────────────────────────── */
@@ -174,26 +237,29 @@ function ContactIcon({ type }: { type: "phone" | "email" | "location" }) {
 
 /* ─── Section Renderers ──────────────────────────────────── */
 
-function NavigationBlock({ label }: { label: string }) {
+function NavigationBlock({ items, ctas }: BlockProps) {
+    // The route populates `items` with the project's real sitemap page names.
+    const links = itemsOrBlanks(items, 5);
     return (
         <div className="px-4 py-2.5 flex items-center justify-between border-b border-slate-200" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <div className="flex items-center gap-4">
                 <div className="w-14 h-5 bg-slate-800 rounded-sm" />
                 <div className="flex gap-3">
-                    {["Home", "About", "Services", "Blog", "Contact"].map((t) => (
-                        <span key={t} className="text-[8px] text-slate-500 font-medium">{t}</span>
+                    {links.map((t, i) => (
+                        <span key={i} className="text-[8px] text-slate-500 font-medium">
+                            <TextOrBar text={t.title} w="30px" h={5} />
+                        </span>
                     ))}
                 </div>
             </div>
             <div className="flex items-center gap-2">
-                <span className="text-[8px] text-slate-500">Login</span>
-                <Btn text="Get Started" />
+                <Btn text={ctaAt(ctas, 0, "Action")} />
             </div>
         </div>
     );
 }
 
-function HeroBlock({ label }: { label: string }) {
+function HeroBlock({ label, eyebrow, body, ctas }: BlockProps) {
     return (
         <div className="px-6 py-10 text-center relative overflow-hidden" style={{ background: "var(--wf-bg, #1e293b)" }}>
             {/* Background decoration */}
@@ -202,25 +268,24 @@ function HeroBlock({ label }: { label: string }) {
                 <div className="absolute bottom-0 left-0 w-24 h-24 rounded-full bg-violet-500 blur-2xl" />
             </div>
             <p className="text-[8px] mb-1.5 uppercase tracking-widest font-semibold" style={{ color: "var(--wf-accent, #f59e0b)" }}>
-                ✦ Welcome
+                ✦ {eyebrow || "Welcome"}
             </p>
             <h3 className="text-sm font-bold text-white leading-tight mb-2 max-w-[80%] mx-auto">
                 {label}
             </h3>
-            <p className="text-[8px] text-slate-400 mb-1 leading-relaxed max-w-[65%] mx-auto">
-                Discover a smarter way to grow your business. Trusted by thousands of professionals worldwide.
-            </p>
-            <p className="text-[8px] text-slate-500 mb-4 max-w-[55%] mx-auto">
-                No credit card required · Free 14-day trial · Cancel anytime
-            </p>
-            <div className="flex items-center justify-center gap-2">
-                <Btn text="Get Started Free →" variant="primary" />
-                <Btn text="Watch Demo ▶" variant="outline" />
+            <div className="mb-4 max-w-[65%] mx-auto">
+                {body ? (
+                    <p className="text-[8px] text-slate-400 leading-relaxed">{body}</p>
+                ) : (
+                    <div className="space-y-1 flex flex-col items-center">
+                        <PlaceholderLine w="90%" h={5} />
+                        <PlaceholderLine w="70%" h={5} />
+                    </div>
+                )}
             </div>
-            <div className="flex items-center justify-center gap-3 mt-3">
-                {["⭐ 4.9/5 rating", "✓ 10,000+ users", "✓ SOC2 Certified"].map((badge) => (
-                    <span key={badge} className="text-[7px] text-slate-400">{badge}</span>
-                ))}
+            <div className="flex items-center justify-center gap-2">
+                <Btn text={ctaAt(ctas, 0, "Primary Action")} variant="primary" />
+                <Btn text={ctaAt(ctas, 1, "Secondary Action")} variant="outline" />
             </div>
         </div>
     );
@@ -257,18 +322,13 @@ function ContentBlock({ label, description }: { label: string; description?: str
     );
 }
 
-function FeaturesBlock({ label }: { label: string }) {
-    const features = [
-        { title: "Lightning Fast", sub: "Optimized for speed and performance" },
-        { title: "Secure by Design", sub: "Enterprise-grade security built in" },
-        { title: "Global Reach", sub: "Available in 40+ countries worldwide" },
-        { title: "Smart Analytics", sub: "Real-time insights and reporting" },
-        { title: "24/7 Support", sub: "Expert help whenever you need it" },
-        { title: "Always Reliable", sub: "99.9% uptime guaranteed SLA" },
-    ];
+function FeaturesBlock({ label, eyebrow, items }: BlockProps) {
+    const features = itemsOrBlanks(items, 3);
     return (
         <div className="px-5 py-6" style={{ background: "var(--wf-surface, #ffffff)" }}>
-            <p className="text-[7px] text-slate-400 uppercase tracking-widest mb-1 text-center font-semibold">Why Choose Us</p>
+            {eyebrow && (
+                <p className="text-[7px] text-slate-400 uppercase tracking-widest mb-1 text-center font-semibold">{eyebrow}</p>
+            )}
             <h4 className="text-[11px] font-bold text-center mb-4" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
             <div className="grid grid-cols-3 gap-3">
                 {features.map((f, i) => (
@@ -276,8 +336,19 @@ function FeaturesBlock({ label }: { label: string }) {
                         <div className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center">
                             <FeatureIcon index={i} />
                         </div>
-                        <p className="text-[8px] font-bold text-slate-800">{f.title}</p>
-                        <p className="text-[7px] text-slate-500 leading-relaxed">{f.sub}</p>
+                        <p className="text-[8px] font-bold text-slate-800">
+                            <TextOrBar text={f.title} w="70px" h={6} />
+                        </p>
+                        <div className="w-full space-y-1">
+                            {f.desc ? (
+                                <p className="text-[7px] text-slate-500 leading-relaxed">{f.desc}</p>
+                            ) : (
+                                <>
+                                    <PlaceholderLine w="100%" h={4} />
+                                    <PlaceholderLine w="60%" h={4} />
+                                </>
+                            )}
+                        </div>
                     </div>
                 ))}
             </div>
@@ -285,111 +356,107 @@ function FeaturesBlock({ label }: { label: string }) {
     );
 }
 
-function GalleryBlock({ label }: { label: string }) {
+function GalleryBlock({ label, body, ctas }: BlockProps) {
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <h4 className="text-[10px] font-bold text-slate-800 text-center mb-1">{label}</h4>
-            <p className="text-[7px] text-slate-400 text-center mb-3">Browse our portfolio of work</p>
+            {body && <p className="text-[7px] text-slate-400 text-center mb-3">{body}</p>}
             <div className="grid grid-cols-3 gap-2">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
                     <div key={i} className="relative group">
                         <PlaceholderImage className="w-full h-14" />
-                        <div className="absolute inset-0 bg-slate-800/0 group-hover:bg-slate-800/40 rounded transition-all flex items-center justify-center">
-                            <span className="text-[7px] text-white opacity-0 group-hover:opacity-100">View →</span>
-                        </div>
                     </div>
                 ))}
             </div>
             <div className="flex justify-center mt-3">
-                <Btn text="View All Work →" variant="outline" />
+                <Btn text={ctaAt(ctas, 0, "Primary Action")} variant="outline" />
             </div>
         </div>
     );
 }
 
-const DUMMY_REVIEWS = [
-    { name: "Sarah M.", role: "Marketing Director", text: "Absolutely transformed how we approach our campaigns. The results speak for themselves.", stars: 5 },
-    { name: "James K.", role: "CEO, TechCorp", text: "Best investment we've made this year. ROI was evident within the first month of use.", stars: 5 },
-    { name: "Priya L.", role: "Product Manager", text: "Intuitive, powerful, and backed by an amazing support team. Highly recommended!", stars: 4 },
-];
-
-function TestimonialsBlock({ label }: { label: string }) {
+function TestimonialsBlock({ label, eyebrow, items }: BlockProps) {
+    // AI contract: item.title = customer name, item.desc = the quote.
+    const reviews = itemsOrBlanks(items, 3);
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
-            <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">Testimonials</p>
+            {eyebrow && (
+                <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">{eyebrow}</p>
+            )}
             <h4 className="text-[10px] font-bold text-slate-800 text-center mb-3">{label}</h4>
             <div className="grid grid-cols-3 gap-2">
-                {DUMMY_REVIEWS.map((r, i) => (
+                {reviews.map((r, i) => (
                     <div key={i} className="border border-slate-200 rounded-xl p-2.5 flex flex-col gap-1.5 bg-slate-50">
-                        <div className="flex items-center justify-between">
-                            <StarRating count={5} filled={r.stars} />
-                            <span className="text-[7px] text-slate-400">✓ Verified</span>
+                        <StarRating count={5} filled={5} />
+                        <div className="space-y-1">
+                            {r.desc ? (
+                                <p className="text-[7px] text-slate-600 leading-relaxed italic">&ldquo;{r.desc}&rdquo;</p>
+                            ) : (
+                                <>
+                                    <PlaceholderLine w="100%" h={4} />
+                                    <PlaceholderLine w="85%" h={4} />
+                                    <PlaceholderLine w="55%" h={4} />
+                                </>
+                            )}
                         </div>
-                        <p className="text-[7px] text-slate-600 leading-relaxed italic">&ldquo;{r.text}&rdquo;</p>
                         <div className="flex items-center gap-1.5 mt-auto pt-1 border-t border-slate-100">
                             <AvatarCircle size={18} />
-                            <div>
-                                <p className="text-[7px] font-semibold text-slate-700">{r.name}</p>
-                                <p className="text-[6px] text-slate-400">{r.role}</p>
-                            </div>
+                            <p className="text-[7px] font-semibold text-slate-700">
+                                <TextOrBar text={r.title} w="46px" h={5} />
+                            </p>
                         </div>
                     </div>
                 ))}
-            </div>
-            <div className="flex justify-center items-center gap-2 mt-3">
-                <StarRating count={5} filled={5} />
-                <span className="text-[7px] text-slate-500">4.9 from 1,200+ reviews on Trustpilot</span>
             </div>
         </div>
     );
 }
 
-function PricingBlock({ label }: { label: string }) {
-    const plans = [
-        { name: "Starter", price: "$9", badge: null, features: ["5 Projects", "10GB Storage", "Email Support", "Basic Analytics"] },
-        { name: "Pro", price: "$29", badge: "Most Popular", features: ["Unlimited Projects", "100GB Storage", "Priority Support", "Advanced Analytics", "Custom Domain"] },
-        { name: "Enterprise", price: "$99", badge: null, features: ["Everything in Pro", "Dedicated Manager", "SLA 99.9%", "Custom Integrations", "SSO & 2FA"] },
-    ];
+function PricingBlock({ label, eyebrow, body, items }: BlockProps) {
+    // AI contract: item.title = plan name, item.desc = what the plan includes.
+    const plans = itemsOrBlanks(items, 3);
     return (
         <div className="px-5 py-6" style={{ background: "var(--wf-bg, #1e293b)" }}>
-            <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">Pricing</p>
+            {eyebrow && (
+                <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">{eyebrow}</p>
+            )}
             <h4 className="text-[11px] font-bold text-center mb-1" style={{ color: "var(--wf-text, #f1f5f9)" }}>{label}</h4>
-            <p className="text-[7px] text-slate-400 text-center mb-4">No hidden fees. Cancel anytime.</p>
+            {body && <p className="text-[7px] text-slate-400 text-center mb-4">{body}</p>}
             <div className="grid grid-cols-3 gap-2">
-                {plans.map((plan) => (
-                    <div key={plan.name} className={`rounded-xl p-2.5 relative ${plan.badge ? "bg-amber-400" : "bg-white"}`}>
-                        {plan.badge && (
-                            <div className="absolute -top-2 left-1/2 -translate-x-1/2 bg-slate-800 text-amber-400 text-[6px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
-                                {plan.badge}
+                {plans.map((plan, i) => {
+                    const highlight = plans.length > 1 && i === 1;
+                    return (
+                        <div key={i} className={`rounded-xl p-2.5 relative ${highlight ? "bg-amber-400" : "bg-white"}`}>
+                            <p className={`text-[8px] font-bold mb-1 ${highlight ? "text-slate-900" : "text-slate-700"}`}>
+                                <TextOrBar text={plan.title} w="52px" h={6} />
+                            </p>
+                            <div className="mb-2 mt-1.5 space-y-1">
+                                {plan.desc ? (
+                                    <p className={`text-[7px] leading-relaxed ${highlight ? "text-slate-800" : "text-slate-600"}`}>{plan.desc}</p>
+                                ) : (
+                                    <>
+                                        <PlaceholderLine w="100%" h={4} />
+                                        <PlaceholderLine w="80%" h={4} />
+                                        <PlaceholderLine w="60%" h={4} />
+                                    </>
+                                )}
                             </div>
-                        )}
-                        <p className={`text-[8px] font-bold mb-0.5 ${plan.badge ? "text-slate-900" : "text-slate-700"}`}>{plan.name}</p>
-                        <p className={`text-sm font-bold mb-0.5 ${plan.badge ? "text-slate-900" : "text-slate-900"}`}>
-                            {plan.price}<span className={`text-[7px] font-normal ${plan.badge ? "text-slate-700" : "text-slate-400"}`}>/mo</span>
-                        </p>
-                        <div className="space-y-1 mb-2 mt-1.5">
-                            {plan.features.map((f) => (
-                                <div key={f} className="flex items-center gap-1">
-                                    <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${plan.badge ? "bg-slate-800" : "bg-emerald-400"}`} />
-                                    <span className={`text-[7px] ${plan.badge ? "text-slate-800" : "text-slate-600"}`}>{f}</span>
-                                </div>
-                            ))}
+                            <div className="h-5 rounded-lg flex items-center justify-center bg-slate-800">
+                                <span className="text-[7px] text-white font-medium">Select</span>
+                            </div>
                         </div>
-                        <div className={`h-5 rounded-lg flex items-center justify-center ${plan.badge ? "bg-slate-800" : "bg-slate-800"}`}>
-                            <span className="text-[7px] text-white font-medium">Choose {plan.name}</span>
-                        </div>
-                    </div>
-                ))}
+                    );
+                })}
             </div>
         </div>
     );
 }
 
-function ContactBlock({ label }: { label: string }) {
+function ContactBlock({ label, body, ctas }: BlockProps) {
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <h4 className="text-[10px] font-bold text-slate-800 mb-1">{label}</h4>
-            <p className="text-[7px] text-slate-400 mb-3">We&apos;d love to hear from you. Fill out the form or reach us directly.</p>
+            {body && <p className="text-[7px] text-slate-400 mb-3">{body}</p>}
             <div className="flex gap-4">
                 {/* Form */}
                 <div className="flex-1 space-y-2">
@@ -415,22 +482,18 @@ function ContactBlock({ label }: { label: string }) {
                         <p className="text-[6px] text-slate-400 mb-0.5">Message</p>
                         <div className="h-12 rounded border border-slate-200 bg-slate-50" />
                     </div>
-                    <Btn text="Send Message →" variant="primary" />
+                    <Btn text={ctaAt(ctas, 0, "Submit")} variant="primary" />
                 </div>
                 {/* Right side: map + info */}
                 <div className="w-32 shrink-0 flex flex-col gap-2">
                     <MapPlaceholder className="flex-1 min-h-[80px]" />
                     <div className="space-y-1.5">
-                        {[
-                            { type: "location" as const, text: "123 Main St, City, ST 10001" },
-                            { type: "phone" as const, text: "+1 (555) 000-1234" },
-                            { type: "email" as const, text: "hello@company.com" },
-                        ].map((item) => (
-                            <div key={item.type} className="flex items-center gap-1.5">
+                        {(["location", "phone", "email"] as const).map((type) => (
+                            <div key={type} className="flex items-center gap-1.5">
                                 <div className="w-4 h-4 rounded bg-slate-100 flex items-center justify-center shrink-0 text-slate-500">
-                                    <ContactIcon type={item.type} />
+                                    <ContactIcon type={type} />
                                 </div>
-                                <span className="text-[6px] text-slate-500 leading-tight">{item.text}</span>
+                                <PlaceholderLine w="72px" h={5} />
                             </div>
                         ))}
                     </div>
@@ -440,45 +503,54 @@ function ContactBlock({ label }: { label: string }) {
     );
 }
 
-function CTABlock({ label }: { label: string }) {
+function CTABlock({ label, eyebrow, body, ctas }: BlockProps) {
     return (
         <div className="px-6 py-7 text-center relative overflow-hidden" style={{ background: "var(--wf-bg, #1e293b)" }}>
             <div className="absolute inset-0 opacity-5">
                 <div className="absolute inset-0" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)", backgroundSize: "20px 20px" }} />
             </div>
-            <p className="text-[7px] uppercase tracking-widest mb-1.5 font-semibold" style={{ color: "var(--wf-accent, #f59e0b)" }}>Get Started Today</p>
+            {eyebrow && (
+                <p className="text-[7px] uppercase tracking-widest mb-1.5 font-semibold" style={{ color: "var(--wf-accent, #f59e0b)" }}>{eyebrow}</p>
+            )}
             <h4 className="text-[11px] font-bold text-white mb-1.5">{label}</h4>
-            <p className="text-[7px] text-slate-400 max-w-[60%] mx-auto mb-4 leading-relaxed">
-                Join thousands of teams already using our platform. Setup takes less than 5 minutes.
-            </p>
-            <div className="flex items-center justify-center gap-2">
-                <Btn text="Start Free Trial →" variant="primary" />
-                <Btn text="Talk to Sales" variant="outline" />
+            <div className="max-w-[60%] mx-auto mb-4">
+                {body ? (
+                    <p className="text-[7px] text-slate-400 leading-relaxed">{body}</p>
+                ) : (
+                    <div className="space-y-1 flex flex-col items-center">
+                        <PlaceholderLine w="90%" h={4} />
+                        <PlaceholderLine w="65%" h={4} />
+                    </div>
+                )}
             </div>
-            <p className="text-[6px] text-slate-500 mt-2">No credit card required · 14-day free trial</p>
+            <div className="flex items-center justify-center gap-2">
+                <Btn text={ctaAt(ctas, 0, "Primary Action")} variant="primary" />
+                <Btn text={ctaAt(ctas, 1, "Secondary Action")} variant="outline" />
+            </div>
         </div>
     );
 }
 
-function ListBlock({ label }: { label: string }) {
-    const items = [
-        { title: "Easy Integration", desc: "Connect with your existing tools in minutes" },
-        { title: "Powerful Automation", desc: "Save hours with intelligent workflow automation" },
-        { title: "Real-time Collaboration", desc: "Work together seamlessly across your team" },
-        { title: "Advanced Reporting", desc: "Make data-driven decisions with deep insights" },
-    ];
+function ListBlock({ label, items }: BlockProps) {
+    const rows = itemsOrBlanks(items, 4);
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <h4 className="text-[10px] font-bold mb-3" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
             <div className="space-y-2">
-                {items.map((item, i) => (
+                {rows.map((item, i) => (
                     <div key={i} className="flex items-start gap-2 p-2 rounded-lg border border-slate-100 bg-slate-50">
                         <div className="w-5 h-5 rounded-lg bg-slate-800 shrink-0 flex items-center justify-center mt-0.5">
                             <FeatureIcon index={i} />
                         </div>
-                        <div>
-                            <p className="text-[8px] font-semibold text-slate-800">{item.title}</p>
-                            <p className="text-[7px] text-slate-500 leading-relaxed">{item.desc}</p>
+                        <div className="flex-1 space-y-1">
+                            <p className="text-[8px] font-semibold text-slate-800">
+                                <TextOrBar text={item.title} w="96px" h={6} />
+                            </p>
+                            {item.desc ? (
+                                <p className="text-[7px] text-slate-500 leading-relaxed">{item.desc}</p>
+                            ) : (
+                                <PlaceholderLine w="80%" h={4} />
+                            )}
                         </div>
                     </div>
                 ))}
@@ -487,31 +559,34 @@ function ListBlock({ label }: { label: string }) {
     );
 }
 
-const FAQ_ITEMS = [
-    "How do I get started with your platform?",
-    "What payment methods do you accept?",
-    "Can I cancel my subscription at any time?",
-    "Do you offer a free trial period?",
-    "Is my data secure and backed up?",
-];
-
-function FAQBlock({ label }: { label: string }) {
+function FAQBlock({ label, eyebrow, items }: BlockProps) {
+    // AI contract: item.title = question, item.desc = answer.
+    const faqs = itemsOrBlanks(items, 4);
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
-            <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">FAQs</p>
+            {eyebrow && (
+                <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">{eyebrow}</p>
+            )}
             <h4 className="text-[10px] font-bold text-slate-800 text-center mb-3">{label}</h4>
             <div className="space-y-1.5">
-                {FAQ_ITEMS.map((q, i) => (
+                {faqs.map((faq, i) => (
                     <div key={i} className={`rounded-lg border overflow-hidden ${i === 0 ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-slate-50"}`}>
                         <div className="flex items-center justify-between py-2 px-3">
-                            <span className={`text-[8px] font-medium ${i === 0 ? "text-slate-800" : "text-slate-600"}`}>{q}</span>
+                            <span className={`text-[8px] font-medium ${i === 0 ? "text-slate-800" : "text-slate-600"}`}>
+                                <TextOrBar text={faq.title} w="150px" h={6} />
+                            </span>
                             <span className={`text-[10px] font-semibold ml-2 shrink-0 ${i === 0 ? "text-amber-500" : "text-slate-400"}`}>{i === 0 ? "−" : "+"}</span>
                         </div>
                         {i === 0 && (
                             <div className="px-3 pb-2 border-t border-amber-200">
-                                <p className="text-[7px] text-slate-500 leading-relaxed mt-1.5">
-                                    Getting started is easy! Simply create an account, choose a plan, and follow our quick setup guide. Our onboarding team is available to help you every step of the way.
-                                </p>
+                                {faq.desc ? (
+                                    <p className="text-[7px] text-slate-500 leading-relaxed mt-1.5">{faq.desc}</p>
+                                ) : (
+                                    <div className="space-y-1 mt-1.5">
+                                        <PlaceholderLine w="100%" h={4} />
+                                        <PlaceholderLine w="70%" h={4} />
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>
@@ -521,22 +596,22 @@ function FAQBlock({ label }: { label: string }) {
     );
 }
 
-function StatsBlock({ label }: { label: string }) {
-    const stats = [
-        { value: "250K+", label: "Active Users" },
-        { value: "98%", label: "Satisfaction Rate" },
-        { value: "50M+", label: "Tasks Completed" },
-        { value: "24/7", label: "Support Available" },
-    ];
+function StatsBlock({ label, body, items }: BlockProps) {
+    // AI contract: item.title = the figure, item.desc = what it measures.
+    const stats = itemsOrBlanks(items, 4);
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-bg, #1e293b)" }}>
             <h4 className="text-[10px] font-bold text-center mb-1" style={{ color: "var(--wf-text, #f1f5f9)" }}>{label}</h4>
-            <p className="text-[7px] text-slate-400 text-center mb-3">Numbers that speak for themselves</p>
+            {body && <p className="text-[7px] text-slate-400 text-center mb-3">{body}</p>}
             <div className="grid grid-cols-4 gap-2">
-                {stats.map((s) => (
-                    <div key={s.value} className="text-center py-2 px-1 rounded-lg bg-slate-700/50 border border-slate-700">
-                        <p className="text-sm font-bold text-amber-400">{s.value}</p>
-                        <p className="text-[6px] text-slate-400 mt-0.5">{s.label}</p>
+                {stats.map((s, i) => (
+                    <div key={i} className="text-center py-2 px-1 rounded-lg bg-slate-700/50 border border-slate-700">
+                        <p className="text-sm font-bold text-amber-400">
+                            <TextOrBar text={s.title} w="34px" h={10} />
+                        </p>
+                        <p className="text-[6px] text-slate-400 mt-0.5">
+                            <TextOrBar text={s.desc} w="46px" h={4} />
+                        </p>
                     </div>
                 ))}
             </div>
@@ -544,23 +619,26 @@ function StatsBlock({ label }: { label: string }) {
     );
 }
 
-function TeamBlock({ label }: { label: string }) {
-    const members = [
-        { name: "Alex Johnson", role: "CEO & Founder" },
-        { name: "Maria Garcia", role: "Head of Design" },
-        { name: "David Chen", role: "Lead Engineer" },
-    ];
+function TeamBlock({ label, eyebrow, items }: BlockProps) {
+    // AI contract: item.title = person's name, item.desc = their role.
+    const members = itemsOrBlanks(items, 3);
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
-            <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">Our Team</p>
+            {eyebrow && (
+                <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">{eyebrow}</p>
+            )}
             <h4 className="text-[10px] font-bold text-center mb-3" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
             <div className="grid grid-cols-3 gap-3">
                 {members.map((m, i) => (
                     <div key={i} className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl border border-slate-100 bg-slate-50">
                         <AvatarCircle size={36} />
-                        <div className="text-center">
-                            <p className="text-[8px] font-semibold text-slate-800">{m.name}</p>
-                            <p className="text-[6px] text-slate-400">{m.role}</p>
+                        <div className="text-center space-y-0.5">
+                            <p className="text-[8px] font-semibold text-slate-800">
+                                <TextOrBar text={m.title} w="58px" h={6} />
+                            </p>
+                            <p className="text-[6px] text-slate-400">
+                                <TextOrBar text={m.desc} w="44px" h={4} />
+                            </p>
                         </div>
                         <div className="flex gap-1">
                             <div className="w-4 h-4 rounded bg-slate-700 flex items-center justify-center text-white">
@@ -577,15 +655,17 @@ function TeamBlock({ label }: { label: string }) {
     );
 }
 
-function LogoCloudBlock({ label }: { label: string }) {
+function LogoCloudBlock({ eyebrow }: BlockProps) {
     return (
         <div className="px-5 py-4 border-y border-slate-100" style={{ background: "var(--wf-surface, #f8fafc)" }}>
-            <p className="text-[7px] text-slate-400 text-center mb-2.5 uppercase tracking-wider font-semibold">Trusted By Industry Leaders</p>
+            {eyebrow && (
+                <p className="text-[7px] text-slate-400 text-center mb-2.5 uppercase tracking-wider font-semibold">{eyebrow}</p>
+            )}
             <div className="flex justify-center items-center gap-5 flex-wrap">
-                {["Acme Inc", "Globex", "Initech", "Umbrella", "Vandelay"].map((name) => (
-                    <div key={name} className="flex items-center gap-1">
+                {[0, 1, 2, 3, 4].map((i) => (
+                    <div key={i} className="flex items-center gap-1">
                         <div className="w-3 h-3 rounded bg-slate-300" />
-                        <span className="text-[8px] font-bold text-slate-400 tracking-tight">{name}</span>
+                        <PlaceholderLine w="34px" h={7} />
                     </div>
                 ))}
             </div>
@@ -593,7 +673,7 @@ function LogoCloudBlock({ label }: { label: string }) {
     );
 }
 
-function FooterBlock({ label }: { label: string }) {
+function FooterBlock() {
     const socialIcons = [
         { icon: <IconTwitter />, label: "Twitter/X" },
         { icon: <IconFacebook />, label: "Facebook" },
@@ -606,9 +686,10 @@ function FooterBlock({ label }: { label: string }) {
             <div className="flex gap-5 mb-4">
                 <div className="flex-1 max-w-[28%]">
                     <div className="w-14 h-4 bg-slate-700 rounded-sm mb-2" />
-                    <p className="text-[7px] text-slate-500 leading-relaxed mb-2.5">
-                        Building better products for a better world. Join us on our mission.
-                    </p>
+                    <div className="space-y-1 mb-2.5">
+                        <PlaceholderLine w="100%" h={4} />
+                        <PlaceholderLine w="75%" h={4} />
+                    </div>
                     <div className="flex gap-1.5">
                         {socialIcons.map((s) => (
                             <div key={s.label} title={s.label}
@@ -618,22 +699,22 @@ function FooterBlock({ label }: { label: string }) {
                         ))}
                     </div>
                 </div>
-                {["Product", "Company", "Resources", "Support"].map((col) => (
+                {[0, 1, 2, 3].map((col) => (
                     <div key={col} className="flex-1">
-                        <p className="text-[7px] text-slate-300 font-semibold mb-2">{col}</p>
-                        <div className="space-y-1.5">
-                            {["Features", "Pricing", "Blog", "Contact"].map((link) => (
-                                <p key={link} className="text-[7px] text-slate-500 hover:text-slate-300 cursor-pointer">{link}</p>
+                        <PlaceholderLine w="52px" h={6} />
+                        <div className="space-y-1.5 mt-2">
+                            {[0, 1, 2, 3].map((link) => (
+                                <PlaceholderLine key={link} w="66%" h={5} />
                             ))}
                         </div>
                     </div>
                 ))}
             </div>
             <div className="border-t border-slate-800 pt-3 flex justify-between items-center">
-                <p className="text-[7px] text-slate-600">© 2025 Company Name. All rights reserved.</p>
+                <PlaceholderLine w="120px" h={5} />
                 <div className="flex gap-3">
-                    <p className="text-[7px] text-slate-600 cursor-pointer hover:text-slate-400">Privacy Policy</p>
-                    <p className="text-[7px] text-slate-600 cursor-pointer hover:text-slate-400">Terms of Service</p>
+                    <PlaceholderLine w="48px" h={5} />
+                    <PlaceholderLine w="58px" h={5} />
                 </div>
             </div>
         </div>
@@ -642,30 +723,33 @@ function FooterBlock({ label }: { label: string }) {
 
 /* ─── New section types ──────────────────────────────────── */
 
-function AccordionBlock({ label }: { label: string }) {
-    const items = [
-        { q: "What makes your service unique?", a: "Our proprietary AI engine processes data 10x faster than competitors, delivering actionable insights in real-time." },
-        "How long does onboarding take?",
-        "Do you integrate with existing tools?",
-        "What kind of support do you offer?",
-    ];
+function AccordionBlock({ label, items }: BlockProps) {
+    // AI contract: item.title = question/heading, item.desc = the expanded body.
+    const rows = itemsOrBlanks(items, 4);
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <h4 className="text-[10px] font-bold mb-3" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
             <div className="space-y-1.5">
-                {items.map((item, i) => {
+                {rows.map((item, i) => {
                     const isOpen = i === 0;
-                    const q = typeof item === "string" ? item : item.q;
-                    const a = typeof item === "string" ? null : item.a;
                     return (
                         <div key={i} className={`rounded-lg border overflow-hidden ${isOpen ? "border-slate-300" : "border-slate-200"}`}>
                             <div className={`flex items-center justify-between py-2 px-3 ${isOpen ? "bg-slate-800" : "bg-slate-50"}`}>
-                                <span className={`text-[8px] font-medium ${isOpen ? "text-white" : "text-slate-600"}`}>{q}</span>
+                                <span className={`text-[8px] font-medium ${isOpen ? "text-white" : "text-slate-600"}`}>
+                                    <TextOrBar text={item.title} w="140px" h={6} />
+                                </span>
                                 <span className={`text-[10px] shrink-0 ml-2 ${isOpen ? "text-amber-400" : "text-slate-400"}`}>{isOpen ? "−" : "+"}</span>
                             </div>
-                            {isOpen && a && (
+                            {isOpen && (
                                 <div className="px-3 py-2 bg-white border-t border-slate-200">
-                                    <p className="text-[7px] text-slate-500 leading-relaxed">{a}</p>
+                                    {item.desc ? (
+                                        <p className="text-[7px] text-slate-500 leading-relaxed">{item.desc}</p>
+                                    ) : (
+                                        <div className="space-y-1">
+                                            <PlaceholderLine w="100%" h={4} />
+                                            <PlaceholderLine w="68%" h={4} />
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -676,30 +760,26 @@ function AccordionBlock({ label }: { label: string }) {
     );
 }
 
-function SocialLinksBlock({ label }: { label: string }) {
+function SocialLinksBlock({ label, body }: BlockProps) {
     const socials = [
-        { name: "Twitter / X", handle: "@companyname", icon: <IconTwitter />, bg: "bg-slate-900", followers: "12.4K" },
-        { name: "Instagram", handle: "@companyname", icon: <IconInstagram />, bg: "bg-gradient-to-br from-purple-500 to-pink-500", followers: "28.1K" },
-        { name: "LinkedIn", handle: "Company Name", icon: <IconLinkedIn />, bg: "bg-blue-700", followers: "9.8K" },
-        { name: "YouTube", handle: "Company Channel", icon: <IconYouTube />, bg: "bg-red-600", followers: "45.2K" },
+        { key: "twitter", icon: <IconTwitter />, bg: "bg-slate-900" },
+        { key: "instagram", icon: <IconInstagram />, bg: "bg-gradient-to-br from-purple-500 to-pink-500" },
+        { key: "linkedin", icon: <IconLinkedIn />, bg: "bg-blue-700" },
+        { key: "youtube", icon: <IconYouTube />, bg: "bg-red-600" },
     ];
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <h4 className="text-[10px] font-bold text-center mb-1" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
-            <p className="text-[7px] text-slate-400 text-center mb-3">Follow us and stay in the loop</p>
+            {body && <p className="text-[7px] text-slate-400 text-center mb-3">{body}</p>}
             <div className="grid grid-cols-2 gap-2">
                 {socials.map((s) => (
-                    <div key={s.name} className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+                    <div key={s.key} className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
                         <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0 ${s.bg}`}>
                             {s.icon}
                         </div>
-                        <div className="flex-1 min-w-0">
-                            <p className="text-[8px] font-semibold text-slate-700">{s.name}</p>
-                            <p className="text-[6px] text-slate-400 truncate">{s.handle}</p>
-                        </div>
-                        <div className="text-right shrink-0">
-                            <p className="text-[8px] font-bold text-slate-700">{s.followers}</p>
-                            <p className="text-[6px] text-slate-400">followers</p>
+                        <div className="flex-1 min-w-0 space-y-1">
+                            <PlaceholderLine w="70%" h={6} />
+                            <PlaceholderLine w="45%" h={4} />
                         </div>
                     </div>
                 ))}
@@ -708,11 +788,11 @@ function SocialLinksBlock({ label }: { label: string }) {
     );
 }
 
-function VideoBlock({ label }: { label: string }) {
+function VideoBlock({ label, body }: BlockProps) {
     return (
         <div className="px-5 py-6 text-center" style={{ background: "var(--wf-bg, #1e293b)" }}>
             <h4 className="text-[10px] font-bold text-white mb-1">{label}</h4>
-            <p className="text-[7px] text-slate-400 mb-3">Watch how it works in under 2 minutes</p>
+            {body && <p className="text-[7px] text-slate-400 mb-3">{body}</p>}
             <div className="relative bg-slate-700 rounded-xl overflow-hidden mx-auto" style={{ maxWidth: "80%", aspectRatio: "16/9" }}>
                 <PlaceholderImage className="w-full h-full" />
                 <div className="absolute inset-0 flex items-center justify-center">
@@ -733,18 +813,13 @@ function VideoBlock({ label }: { label: string }) {
     );
 }
 
-function TimelineBlock({ label }: { label: string }) {
-    const steps = [
-        { step: "01", title: "Sign Up", desc: "Create your account in under 60 seconds" },
-        { step: "02", title: "Configure", desc: "Set up your workspace and invite your team" },
-        { step: "03", title: "Integrate", desc: "Connect your existing tools and data sources" },
-        { step: "04", title: "Launch", desc: "Go live and start seeing results immediately" },
-    ];
+function TimelineBlock({ label, body, items }: BlockProps) {
+    const steps = itemsOrBlanks(items, 4);
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <h4 className="text-[10px] font-bold text-center mb-1" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
-            <p className="text-[7px] text-slate-400 text-center mb-4">Get up and running in 4 simple steps</p>
-            <div className="flex gap-2">
+            {body && <p className="text-[7px] text-slate-400 text-center mb-4">{body}</p>}
+            <div className="flex gap-2 mt-3">
                 {steps.map((s, i) => (
                     <div key={i} className="flex-1 relative">
                         {i < steps.length - 1 && (
@@ -752,10 +827,16 @@ function TimelineBlock({ label }: { label: string }) {
                         )}
                         <div className="flex flex-col items-center gap-1.5 text-center relative z-10">
                             <div className="w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center text-[7px] font-bold text-amber-400">
-                                {s.step}
+                                {String(i + 1).padStart(2, "0")}
                             </div>
-                            <p className="text-[8px] font-bold text-slate-800">{s.title}</p>
-                            <p className="text-[6px] text-slate-500 leading-relaxed">{s.desc}</p>
+                            <p className="text-[8px] font-bold text-slate-800">
+                                <TextOrBar text={s.title} w="48px" h={6} />
+                            </p>
+                            {s.desc ? (
+                                <p className="text-[6px] text-slate-500 leading-relaxed">{s.desc}</p>
+                            ) : (
+                                <PlaceholderLine w="80%" h={4} />
+                            )}
                         </div>
                     </div>
                 ))}
@@ -764,28 +845,27 @@ function TimelineBlock({ label }: { label: string }) {
     );
 }
 
-function NewsletterBlock({ label }: { label: string }) {
+function NewsletterBlock({ label, eyebrow, body, ctas }: BlockProps) {
     return (
         <div className="px-6 py-5 text-center" style={{ background: "var(--wf-bg, #1e293b)" }}>
-            <p className="text-[7px] uppercase tracking-widest mb-1 font-semibold" style={{ color: "var(--wf-accent, #f59e0b)" }}>Stay Updated</p>
+            {eyebrow && (
+                <p className="text-[7px] uppercase tracking-widest mb-1 font-semibold" style={{ color: "var(--wf-accent, #f59e0b)" }}>{eyebrow}</p>
+            )}
             <h4 className="text-[10px] font-bold text-white mb-1">{label}</h4>
-            <p className="text-[7px] text-slate-400 mb-3 max-w-[60%] mx-auto">
-                Get the latest news, tips, and updates delivered straight to your inbox. No spam, ever.
-            </p>
-            <div className="flex gap-2 max-w-[70%] mx-auto">
+            {body && <p className="text-[7px] text-slate-400 mb-3 max-w-[60%] mx-auto">{body}</p>}
+            <div className="flex gap-2 max-w-[70%] mx-auto mt-3">
                 <div className="flex-1 h-6 rounded-lg border border-slate-600 bg-slate-700 flex items-center px-2">
-                    <span className="text-[7px] text-slate-500">Enter your email address…</span>
+                    <PlaceholderLine w="60%" h={5} />
                 </div>
-                <Btn text="Subscribe →" variant="primary" />
+                <Btn text={ctaAt(ctas, 0, "Submit")} variant="primary" />
             </div>
-            <p className="text-[6px] text-slate-600 mt-2">Join 10,000+ subscribers · Unsubscribe anytime</p>
         </div>
     );
 }
 
 /* ─── New section types (batch 2) ───────────────────────────── */
 
-function BannerBlock({ label }: { label: string }) {
+function BannerBlock({ label, ctas }: BlockProps) {
     return (
         <div
             className="px-5 py-2.5 flex items-center justify-between"
@@ -799,7 +879,7 @@ function BannerBlock({ label }: { label: string }) {
             </div>
             <div className="flex items-center gap-2">
                 <div className="h-4 px-2 rounded bg-white/20 flex items-center">
-                    <span className="text-[7px] text-white font-medium">Learn More →</span>
+                    <span className="text-[7px] text-white font-medium">{ctaAt(ctas, 0, "Action")}</span>
                 </div>
                 <span className="text-[8px] text-white/70 cursor-pointer">✕</span>
             </div>
@@ -807,30 +887,32 @@ function BannerBlock({ label }: { label: string }) {
     );
 }
 
-function ServicesBlock({ label }: { label: string }) {
-    const services = [
-        { title: "Strategy & Consulting", desc: "In-depth analysis and tailored roadmaps to accelerate your business growth.", tag: "Popular" },
-        { title: "Design & Branding", desc: "Distinctive visual identities that resonate with your audience and stand out.", tag: null },
-        { title: "Development & Build", desc: "Scalable, performant solutions built with modern technologies and best practices.", tag: null },
-        { title: "Support & Growth", desc: "Ongoing optimisation, monitoring, and support to keep your product thriving.", tag: null },
-    ];
+function ServicesBlock({ label, eyebrow, items }: BlockProps) {
+    const services = itemsOrBlanks(items, 4);
     return (
         <div className="px-5 py-6" style={{ background: "var(--wf-surface, #ffffff)" }}>
-            <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">What We Do</p>
+            {eyebrow && (
+                <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">{eyebrow}</p>
+            )}
             <h4 className="text-[11px] font-bold text-center mb-4" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
             <div className="grid grid-cols-2 gap-2.5">
                 {services.map((s, i) => (
                     <div key={i} className="flex flex-col gap-1.5 p-3 rounded-xl border border-slate-100 bg-slate-50 relative">
-                        {s.tag && (
-                            <span className="absolute top-2 right-2 text-[6px] px-1.5 py-0.5 rounded-full font-semibold text-white" style={{ background: "var(--wf-accent, #6366f1)" }}>{s.tag}</span>
-                        )}
                         <div className="w-6 h-6 rounded-lg bg-slate-800 flex items-center justify-center">
                             <FeatureIcon index={i} />
                         </div>
-                        <p className="text-[8px] font-bold text-slate-800 pr-8">{s.title}</p>
-                        <p className="text-[7px] text-slate-500 leading-relaxed">{s.desc}</p>
-                        <div className="mt-auto pt-1">
-                            <span className="text-[7px] font-semibold" style={{ color: "var(--wf-accent, #6366f1)" }}>Learn more →</span>
+                        <p className="text-[8px] font-bold text-slate-800">
+                            <TextOrBar text={s.title} w="92px" h={6} />
+                        </p>
+                        <div className="space-y-1">
+                            {s.desc ? (
+                                <p className="text-[7px] text-slate-500 leading-relaxed">{s.desc}</p>
+                            ) : (
+                                <>
+                                    <PlaceholderLine w="100%" h={4} />
+                                    <PlaceholderLine w="72%" h={4} />
+                                </>
+                            )}
                         </div>
                     </div>
                 ))}
@@ -839,31 +921,36 @@ function ServicesBlock({ label }: { label: string }) {
     );
 }
 
-function BlogBlock({ label }: { label: string }) {
-    const posts = [
-        { category: "Product", title: "Introducing Our New AI-Powered Dashboard", date: "Apr 12, 2025", readTime: "4 min" },
-        { category: "Design", title: "The Future of UX in Enterprise Software", date: "Apr 8, 2025", readTime: "6 min" },
-        { category: "Engineering", title: "How We Scaled to 1M Requests Per Day", date: "Mar 29, 2025", readTime: "8 min" },
-    ];
+function BlogBlock({ label, eyebrow, items, ctas }: BlockProps) {
+    // AI contract: item.title = article headline, item.desc = the standfirst.
+    const posts = itemsOrBlanks(items, 3);
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <div className="flex items-end justify-between mb-3">
                 <div>
-                    <p className="text-[7px] text-slate-400 uppercase tracking-widest mb-0.5 font-semibold">Latest News</p>
+                    {eyebrow && (
+                        <p className="text-[7px] text-slate-400 uppercase tracking-widest mb-0.5 font-semibold">{eyebrow}</p>
+                    )}
                     <h4 className="text-[10px] font-bold" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
                 </div>
-                <Btn text="View All →" variant="outline" />
+                <Btn text={ctaAt(ctas, 0, "View All")} variant="outline" />
             </div>
             <div className="grid grid-cols-3 gap-2.5">
                 {posts.map((p, i) => (
                     <div key={i} className="flex flex-col gap-1.5 rounded-xl overflow-hidden border border-slate-100">
                         <PlaceholderImage className="w-full h-16" />
                         <div className="p-2 flex flex-col gap-1 flex-1">
-                            <span className="text-[6px] font-bold uppercase tracking-wider" style={{ color: "var(--wf-accent, #6366f1)" }}>{p.category}</span>
-                            <p className="text-[8px] font-semibold text-slate-800 leading-snug">{p.title}</p>
+                            <p className="text-[8px] font-semibold text-slate-800 leading-snug">
+                                <TextOrBar text={p.title} w="100%" h={6} />
+                            </p>
+                            {p.desc ? (
+                                <p className="text-[6px] text-slate-500 leading-relaxed">{p.desc}</p>
+                            ) : (
+                                <PlaceholderLine w="80%" h={4} />
+                            )}
                             <div className="mt-auto flex items-center justify-between pt-1 border-t border-slate-100">
-                                <span className="text-[6px] text-slate-400">{p.date}</span>
-                                <span className="text-[6px] text-slate-400">{p.readTime} read</span>
+                                <PlaceholderLine w="34px" h={4} />
+                                <PlaceholderLine w="26px" h={4} />
                             </div>
                         </div>
                     </div>
@@ -873,56 +960,48 @@ function BlogBlock({ label }: { label: string }) {
     );
 }
 
-function ComparisonBlock({ label }: { label: string }) {
-    const columns = ["Feature", "Basic", "Pro", "Enterprise"];
-    const rows = [
-        ["Users", "1", "Up to 10", "Unlimited"],
-        ["Storage", "5 GB", "50 GB", "Unlimited"],
-        ["API Access", "✗", "✓", "✓"],
-        ["Priority Support", "✗", "✗", "✓"],
-        ["Custom Domain", "✗", "✓", "✓"],
-        ["SSO / 2FA", "✗", "✗", "✓"],
-    ];
+function ComparisonBlock({ label, eyebrow, items }: BlockProps) {
+    // AI contract: item.title = row label, item.desc = what differs across tiers.
+    const rows = itemsOrBlanks(items, 5);
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
-            <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">Compare Plans</p>
+            {eyebrow && (
+                <p className="text-[7px] text-slate-400 uppercase tracking-widest text-center mb-1 font-semibold">{eyebrow}</p>
+            )}
             <h4 className="text-[10px] font-bold text-center mb-3" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
             <div className="rounded-xl border border-slate-200 overflow-hidden">
                 <div className="grid" style={{ gridTemplateColumns: "2fr 1fr 1fr 1fr" }}>
-                    {columns.map((col, i) => (
+                    {[0, 1, 2, 3].map((i) => (
                         <div
                             key={i}
-                            className={`py-1.5 px-2.5 text-[7px] font-bold border-b border-slate-200 ${
-                                i === 2 ? "text-white" : "text-slate-700 bg-slate-50"
-                            }`}
+                            className={`py-1.5 px-2.5 border-b border-slate-200 ${i === 2 ? "" : "bg-slate-50"}`}
                             style={i === 2 ? { background: "var(--wf-accent, #6366f1)" } : {}}
                         >
-                            {col}
+                            <PlaceholderLine w={i === 0 ? "60%" : "70%"} h={6} />
                         </div>
                     ))}
-                    {rows.map((row, ri) =>
-                        row.map((cell, ci) => (
-                            <div
-                                key={`${ri}-${ci}`}
-                                className={`py-1.5 px-2.5 text-[7px] border-b border-slate-100 last:border-0 ${
-                                    ci === 0 ? "font-medium text-slate-600 bg-slate-50" :
-                                    ci === 2 ? "text-center font-semibold" :
-                                    "text-center text-slate-500"
-                                } ${cell === "✓" ? "text-emerald-500" : cell === "✗" ? "text-slate-300" : ""}`}
-                                style={ci === 2 && cell === "✓" ? { color: "var(--wf-accent, #6366f1)" } : {}}
-                            >
-                                {cell}
+                    {rows.map((row, ri) => (
+                        <React.Fragment key={ri}>
+                            <div className="py-1.5 px-2.5 text-[7px] font-medium text-slate-600 bg-slate-50 border-b border-slate-100">
+                                <TextOrBar text={row.title} w="80%" h={5} />
                             </div>
-                        ))
-                    )}
+                            {[0, 1, 2].map((ci) => (
+                                <div key={ci} className="py-1.5 px-2.5 border-b border-slate-100 flex justify-center items-center">
+                                    <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                                </div>
+                            ))}
+                        </React.Fragment>
+                    ))}
                 </div>
             </div>
         </div>
     );
 }
 
-function TabsBlock({ label }: { label: string }) {
-    const tabs = ["Overview", "Features", "Integrations", "Security"];
+function TabsBlock({ label, items, ctas }: BlockProps) {
+    // AI contract: item.title = tab name, item.desc = that tab's content.
+    const tabs = itemsOrBlanks(items, 4);
+    const active = tabs[0];
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <h4 className="text-[10px] font-bold mb-3" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
@@ -938,20 +1017,25 @@ function TabsBlock({ label }: { label: string }) {
                         }`}
                         style={i === 0 ? { background: "var(--wf-accent, #6366f1)", borderColor: "var(--wf-accent, #6366f1)" } : {}}
                     >
-                        {t}
+                        <TextOrBar text={t.title} w="42px" h={5} />
                     </div>
                 ))}
             </div>
             {/* Tab content */}
             <div className="flex gap-4">
                 <div className="flex-1 space-y-2">
-                    <p className="text-[8px] font-bold text-slate-800">Everything you need in one place</p>
-                    <PlaceholderLine w="100%" h={4} />
-                    <PlaceholderLine w="90%" h={4} />
-                    <PlaceholderLine w="80%" h={4} />
+                    {active?.desc ? (
+                        <p className="text-[7px] text-slate-500 leading-relaxed">{active.desc}</p>
+                    ) : (
+                        <>
+                            <PlaceholderLine w="100%" h={4} />
+                            <PlaceholderLine w="90%" h={4} />
+                            <PlaceholderLine w="80%" h={4} />
+                        </>
+                    )}
                     <div className="flex gap-2 mt-2">
-                        <Btn text="Get Started" variant="primary" />
-                        <Btn text="See Demo" variant="outline" />
+                        <Btn text={ctaAt(ctas, 0, "Primary Action")} variant="primary" />
+                        <Btn text={ctaAt(ctas, 1, "Secondary Action")} variant="outline" />
                     </div>
                 </div>
                 <PlaceholderImage className="w-28 h-20 shrink-0" />
@@ -960,38 +1044,33 @@ function TabsBlock({ label }: { label: string }) {
     );
 }
 
-function PortfolioBlock({ label }: { label: string }) {
-    const projects = [
-        { title: "E-Commerce Redesign", client: "RetailCo", tags: ["UX", "Dev"] },
-        { title: "SaaS Dashboard", client: "TechCorp", tags: ["UI", "React"] },
-        { title: "Brand Identity", client: "StartupXYZ", tags: ["Brand", "Design"] },
-        { title: "Mobile App", client: "FinanceApp", tags: ["iOS", "Android"] },
-    ];
+function PortfolioBlock({ label, eyebrow, items, ctas }: BlockProps) {
+    // AI contract: item.title = project name, item.desc = what the work involved.
+    const projects = itemsOrBlanks(items, 4);
     return (
         <div className="px-5 py-5" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <div className="flex items-end justify-between mb-3">
                 <div>
-                    <p className="text-[7px] text-slate-400 uppercase tracking-widest mb-0.5 font-semibold">Our Work</p>
+                    {eyebrow && (
+                        <p className="text-[7px] text-slate-400 uppercase tracking-widest mb-0.5 font-semibold">{eyebrow}</p>
+                    )}
                     <h4 className="text-[10px] font-bold" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
                 </div>
-                <Btn text="View All →" variant="outline" />
+                <Btn text={ctaAt(ctas, 0, "View All")} variant="outline" />
             </div>
             <div className="grid grid-cols-2 gap-2.5">
                 {projects.map((p, i) => (
-                    <div key={i} className="relative group rounded-xl overflow-hidden border border-slate-100">
+                    <div key={i} className="rounded-xl overflow-hidden border border-slate-100">
                         <PlaceholderImage className="w-full h-20" />
-                        <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/60 transition-all rounded-xl" />
-                        <div className="absolute inset-0 flex flex-col justify-end p-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <p className="text-[8px] font-bold text-white leading-tight">{p.title}</p>
-                            <p className="text-[6px] text-white/70">{p.client}</p>
-                        </div>
-                        <div className="p-2 bg-white border-t border-slate-100">
-                            <p className="text-[8px] font-semibold text-slate-800 mb-1">{p.title}</p>
-                            <div className="flex gap-1">
-                                {p.tags.map((tag) => (
-                                    <span key={tag} className="text-[6px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">{tag}</span>
-                                ))}
-                            </div>
+                        <div className="p-2 bg-white border-t border-slate-100 space-y-1">
+                            <p className="text-[8px] font-semibold text-slate-800">
+                                <TextOrBar text={p.title} w="86px" h={6} />
+                            </p>
+                            {p.desc ? (
+                                <p className="text-[6px] text-slate-500 leading-relaxed">{p.desc}</p>
+                            ) : (
+                                <PlaceholderLine w="70%" h={4} />
+                            )}
                         </div>
                     </div>
                 ))}
@@ -1002,13 +1081,13 @@ function PortfolioBlock({ label }: { label: string }) {
 
 /* ─── Forms and Auth ─────────────────────────────────────── */
 
-function AuthBlock({ label }: { label: string }) {
+function AuthBlock({ label, body, ctas }: BlockProps) {
     return (
         <div className="px-5 py-8 flex flex-col items-center justify-center border-y border-slate-100" style={{ background: "var(--wf-surface, #f8fafc)" }}>
             <div className="w-full max-w-[180px] p-4 rounded-xl border border-slate-200 bg-white shadow-sm flex flex-col gap-3">
                 <h4 className="text-[11px] font-bold text-center" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
-                <p className="text-[6px] text-slate-400 text-center -mt-2">Enter your credentials to continue</p>
-                
+                {body && <p className="text-[6px] text-slate-400 text-center -mt-2">{body}</p>}
+
                 <div>
                     <p className="text-[6px] text-slate-500 mb-0.5">Email Address</p>
                     <div className="h-6 w-full rounded border border-slate-200 bg-slate-50" />
@@ -1022,22 +1101,22 @@ function AuthBlock({ label }: { label: string }) {
                 </div>
                 <div className="mt-1 text-center">
                     <div className="px-4 py-1.5 rounded text-[9px] w-full text-center font-semibold text-white cursor-pointer" style={{ background: "var(--wf-accent, #6366f1)" }}>
-                        Sign In / Register
+                        {ctaAt(ctas, 0, "Submit")}
                     </div>
                 </div>
                 <div className="relative flex items-center justify-center mt-1 mb-1">
                     <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-100" /></div>
                     <span className="relative bg-white px-1 text-[5px] text-slate-400">OR</span>
                 </div>
-                <div className="h-6 w-full rounded border border-slate-200 bg-slate-50 flex items-center justify-center gap-1 cursor-pointer">
-                    <span className="text-[6px] text-slate-500 font-semibold">Continue with Google</span>
+                <div className="h-6 w-full rounded border border-slate-200 bg-slate-50 flex items-center justify-center gap-1">
+                    <PlaceholderLine w="60%" h={5} />
                 </div>
             </div>
         </div>
     );
 }
 
-function FormBlock({ label }: { label: string }) {
+function FormBlock({ label, ctas }: BlockProps) {
     return (
         <div className="px-5 py-6 flex flex-col items-center" style={{ background: "var(--wf-surface, #ffffff)" }}>
             <h4 className="text-[11px] font-bold mb-3" style={{ color: "var(--wf-text, #1e293b)" }}>{label}</h4>
@@ -1050,7 +1129,7 @@ function FormBlock({ label }: { label: string }) {
                 <div className="h-16 w-full rounded border border-slate-200 bg-slate-50" />
                 <div>
                     <div className="px-4 py-1.5 rounded text-[9px] w-full text-center font-semibold text-white cursor-pointer" style={{ background: "var(--wf-accent, #6366f1)" }}>
-                        Submit
+                        {ctaAt(ctas, 0, "Submit")}
                     </div>
                 </div>
             </div>
@@ -1076,7 +1155,7 @@ function DefaultBlock({ label, description }: { label: string; description: stri
 
 /* ─── Main Export ────────────────────────────────────────── */
 
-const RENDERERS: Record<string, React.FC<{ label: string; description: string }>> = {
+const RENDERERS: Record<string, React.FC<BlockProps>> = {
     navigation: NavigationBlock,
     hero: HeroBlock,
     content: ContentBlock,
@@ -1120,7 +1199,14 @@ export function WireframeBlock({ section, theme }: WireframeBlockProps) {
                 "--wf-text": theme?.text ?? "#1e293b",
             } as React.CSSProperties}
         >
-            <Renderer label={section.label} description={section.description} />
+            <Renderer
+                label={section.label}
+                description={section.description}
+                eyebrow={section.eyebrow}
+                body={section.body}
+                items={section.items}
+                ctas={section.ctas}
+            />
         </div>
     );
 }

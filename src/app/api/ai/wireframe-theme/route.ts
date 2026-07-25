@@ -1,5 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aiChatPro } from "@/lib/aiProvider";
+import { Type, type Schema } from "@google/genai";
+
+const RESPONSE_SCHEMA: Schema = {
+    type: Type.OBJECT,
+    properties: {
+        id: { type: Type.STRING },
+        name: { type: Type.STRING },
+        bg: { type: Type.STRING },
+        surface: { type: Type.STRING },
+        accent: { type: Type.STRING },
+        text: { type: Type.STRING },
+    },
+    required: ["name", "bg", "surface", "accent", "text"],
+};
 
 const SYSTEM_PROMPT = `You are a professional color theme designer for websites. 
 Given a project brief, generate a harmonious, professional color palette for a website wireframe.
@@ -29,17 +43,22 @@ export async function POST(request: NextRequest) {
 
         const userMessage = `Generate a website color theme based on this project brief:\n\n${JSON.stringify(briefContent, null, 2)}`;
 
-        const text = await aiChatPro(SYSTEM_PROMPT, [
-            { role: "user", content: userMessage },
-        ]);
+        const text = await aiChatPro(
+            SYSTEM_PROMPT,
+            [{ role: "user", content: userMessage }],
+            { responseSchema: RESPONSE_SCHEMA }
+        );
 
-        // Extract JSON
-        const jsonMatch = text.match(/\{[\s\S]*\}/);
-        if (!jsonMatch) {
-            throw new Error("No JSON found in AI response");
+        let theme;
+        try {
+            theme = JSON.parse(text);
+        } catch {
+            const jsonMatch = text.match(/\{[\s\S]*\}/);
+            if (!jsonMatch) {
+                throw new Error("No JSON found in AI response");
+            }
+            theme = JSON.parse(jsonMatch[0]);
         }
-
-        const theme = JSON.parse(jsonMatch[0]);
 
         // Validate required fields
         if (!theme.bg || !theme.surface || !theme.accent || !theme.text || !theme.name) {

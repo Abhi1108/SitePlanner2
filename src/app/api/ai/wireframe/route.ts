@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aiChatPro } from "@/lib/aiProvider";
+import { Type, type Schema } from "@google/genai";
 
 const SECTION_TYPES = [
     "navigation", "hero", "content", "features", "gallery",
@@ -9,6 +10,61 @@ const SECTION_TYPES = [
     "banner", "services", "blog", "comparison", "tabs", "portfolio",
     "auth", "form"
 ];
+
+/**
+ * Schema-constrained output. Because the model can no longer emit malformed JSON,
+ * this call does not need a premium model or MEDIUM thinking to stay reliable —
+ * see the cost notes in src/lib/aiProvider.ts.
+ */
+const RESPONSE_SCHEMA: Schema = {
+    type: Type.OBJECT,
+    properties: {
+        status: { type: Type.STRING, enum: ["needs_more_info", "generated"] },
+        questions: {
+            type: Type.ARRAY,
+            description: "Only when status is needs_more_info.",
+            items: { type: Type.STRING },
+        },
+        wireframes: {
+            type: Type.ARRAY,
+            description: "Only when status is generated.",
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    pageName: { type: Type.STRING },
+                    sections: {
+                        type: Type.ARRAY,
+                        items: {
+                            type: Type.OBJECT,
+                            properties: {
+                                type: { type: Type.STRING, enum: SECTION_TYPES },
+                                label: { type: Type.STRING },
+                                description: { type: Type.STRING },
+                                eyebrow: { type: Type.STRING },
+                                body: { type: Type.STRING },
+                                items: {
+                                    type: Type.ARRAY,
+                                    items: {
+                                        type: Type.OBJECT,
+                                        properties: {
+                                            title: { type: Type.STRING },
+                                            desc: { type: Type.STRING },
+                                        },
+                                        required: ["title", "desc"],
+                                    },
+                                },
+                                ctas: { type: Type.ARRAY, items: { type: Type.STRING } },
+                            },
+                            required: ["type", "label", "description"],
+                        },
+                    },
+                },
+                required: ["pageName", "sections"],
+            },
+        },
+    },
+    required: ["status"],
+};
 
 const SYSTEM_PROMPT = `You are a professional website wireframe architect. You generate detailed wireframe section structures with REAL CONTENT derived from the project brief.
 
@@ -34,42 +90,32 @@ const SYSTEM_PROMPT = `You are a professional website wireframe architect. You g
    - Target audience
    - Key features or functionality
 
-5. **If the brief is insufficient**, respond with ONLY:
-\`\`\`json
-{
-  "status": "needs_more_info",
-  "questions": ["Specific question about what's missing"]
-}
-\`\`\`
+5. **If the brief is insufficient**, set \`status\` to "needs_more_info" and populate \`questions\`.
 
-6. **If sufficient**, respond with ONLY:
-\`\`\`json
+6. **If sufficient**, set \`status\` to "generated" and populate \`wireframes\`. Example of a single section:
 {
-  "status": "generated",
-  "wireframes": [
-    {
-      "pageName": "Home",
-      "sections": [
-        {
-          "type": "navigation",
-          "label": "BrandName Navigation",
-          "description": "Logo on left, nav links (Home, Features, Pricing, About), 'Get Started' CTA button on right"
-        },
-        {
-          "type": "hero",
-          "label": "Enhance Engagement with Custom Chat Solutions",
-          "description": "Full-width hero with animated headline, subtext 'Build intelligent chatbots that understand your customers', 'Start Free Trial' button, background illustration of chat interface"
-        },
-        {
-          "type": "features",
-          "label": "Why Choose Our Platform",
-          "description": "Three-column grid: 'Instant Support' with chat icon and description, '24/7 Availability' with clock icon, 'Smart Responses' with AI icon — each with real feature copy from brief"
-        }
-      ]
-    }
-  ]
+  "type": "features",
+  "label": "Why Diners Choose Spaghetti Paradise",
+  "description": "Three-column grid of icon cards, centre-aligned, each pairing a short benefit heading with a supporting line",
+  "eyebrow": "What we do",
+  "body": "Hand-rolled pasta, sauces simmered daily, and a dining room built for lingering.",
+  "items": [
+    { "title": "Fresh Daily Pasta", "desc": "Rolled and cut in-house every morning" },
+    { "title": "Family Recipes", "desc": "Three generations of Neapolitan cooking" },
+    { "title": "Local Ingredients", "desc": "Produce sourced from growers within 50 miles" }
+  ],
+  "ctas": ["View Our Menu", "Book a Table"]
 }
-\`\`\`
+
+6a. **THE CONTENT FIELDS ARE WHAT USERS SEE.** \`eyebrow\`, \`body\`, \`items\` and \`ctas\` are rendered literally into the wireframe. \`description\` is NOT rendered — it only explains the layout. A section without \`items\` renders as blank grey placeholder bars, so populate them.
+   - Every item title and description must be specific to THIS business. If the brief is about a restaurant, never emit SaaS copy like "Powerful Automation", "Start Free Trial", "Real-time Collaboration", "Strategy & Consulting", or "14-day trial".
+   - \`ctas\` must be actions this business would actually offer ("Book a Table", "Order Delivery", "See Menu") — not generic software buttons.
+   - Populate \`items\` for these types: features, services, list, blog, pricing, testimonials, faq, team, timeline, portfolio, comparison, tabs, accordion, stats. Use 3-6 items (2-4 for pricing and comparison).
+   - For faq, put the question in \`title\` and the answer in \`desc\`. For blog, the article headline in \`title\` and the standfirst in \`desc\`. For testimonials, the quote in \`desc\` and the customer name in \`title\`. For stats, the number in \`title\` and what it measures in \`desc\`.
+   - Leave \`items\` empty for pure-structure types: navigation, footer, gallery, video, form, auth, map, logo_cloud, newsletter, social_links, banner, hero, cta, content.
+   - For hero, cta, banner and content, use \`body\` for the supporting sentence and \`ctas\` for the buttons. Always give hero and cta two \`ctas\` and a \`body\`.
+
+6b. **Cover every requested page in full.** Generate an entry for EVERY page in the list — never skip one. The Home/Landing page gets 4-6 sections; every other page gets 2-4 sections. A page with only one section is incomplete.
 
 7. **Section types** must be one of: ${SECTION_TYPES.join(", ")}
 
@@ -89,8 +135,68 @@ const SYSTEM_PROMPT = `You are a professional website wireframe architect. You g
 
 11. **AGGRESSIVE FILTERING:** Even if the "Page-by-Page Section Plan" mistakenly lists a "Footer", "Navigation", or a generic "Hero" on every single secondary page, YOU MUST IGNORE THOSE ITEMS for the secondary pages. Filter them out and only generate the unique functional blocks for those pages.
 
-12. Your response must contain ONLY the JSON block, no other text.`;
+12. Your response is schema-constrained JSON. Emit no prose, no markdown fences, no commentary.`;
 
+
+interface RawItem { title?: unknown; desc?: unknown }
+interface RawSection {
+    type: string;
+    label: string;
+    description: string;
+    eyebrow?: string;
+    body?: string;
+    items?: RawItem[];
+    ctas?: unknown[];
+}
+interface RawWireframe { pageName: string; sections: RawSection[] }
+interface SanitizedSection {
+    id: string;
+    type: string;
+    label: string;
+    description: string;
+    order: number;
+    eyebrow?: string;
+    body?: string;
+    items?: Array<{ title: string; desc: string }>;
+    ctas?: string[];
+}
+
+/** Bounds the rendered content so a chatty model can't blow up the layout or the bill. */
+const MAX_ITEMS = 6;
+const MAX_CTAS = 3;
+
+function sanitizeItems(items: RawItem[] | undefined): Array<{ title: string; desc: string }> {
+    if (!Array.isArray(items)) return [];
+    return items
+        .filter((it) => it && typeof it.title === "string" && it.title.trim())
+        .slice(0, MAX_ITEMS)
+        .map((it) => ({
+            title: String(it.title).trim().slice(0, 80),
+            desc: typeof it.desc === "string" ? it.desc.trim().slice(0, 160) : "",
+        }));
+}
+
+function sanitizeCtas(ctas: unknown[] | undefined): string[] {
+    if (!Array.isArray(ctas)) return [];
+    return ctas
+        .filter((c): c is string => typeof c === "string" && c.trim().length > 0)
+        .slice(0, MAX_CTAS)
+        .map((c) => c.trim().slice(0, 40));
+}
+
+/** Tolerates a raw JSON body, a ```json fence, or JSON embedded in prose. */
+function parseJsonResponse(text: string): { status?: string; questions?: string[]; wireframes?: RawWireframe[] } {
+    try {
+        return JSON.parse(text);
+    } catch {
+        // fall through to extraction
+    }
+    const fenced = text.match(/```json\s*\n?\s*(\{[\s\S]*?\})\s*\n?\s*```/);
+    if (fenced) return JSON.parse(fenced[1]);
+    const raw = text.match(/\{[\s\S]*\}/);
+    if (!raw) throw new Error("Invalid AI response format — no JSON found");
+    return JSON.parse(raw[0]);
+}
 
 export async function POST(request: NextRequest) {
     try {
@@ -132,29 +238,24 @@ export async function POST(request: NextRequest) {
 
         if (additionalContext) {
             userMessage += `## Additional Context (Instructions/Answers)\n${additionalContext}\n\n`;
+            // NOTE: this instruction block is at a fragile equilibrium. Appending further
+            // demands here (e.g. "always fill in ctas and body") has been measured to make
+            // the model collapse to a single section and drop whole pages. Change with care
+            // and re-test multi-page generation afterwards.
             userMessage += `Now generate wireframes for EXACTLY the pages listed above. Use the Page-by-Page Section Plan to decide which sections go on which page. Do NOT duplicate sections across pages.`;
         } else {
             userMessage += `Evaluate if you have enough information to generate accurate wireframes for these pages. If not, ask specific clarifying questions. If yes, generate wireframes immediately using the Section Plan above as your guide.`;
         }
 
-        const text = await aiChatPro(SYSTEM_PROMPT, [
-            { role: "user", content: userMessage },
-        ]);
+        const text = await aiChatPro(
+            SYSTEM_PROMPT,
+            [{ role: "user", content: userMessage }],
+            { responseSchema: RESPONSE_SCHEMA }
+        );
 
-        // Extract JSON from the response
-        const jsonMatch = text.match(/```json\s*\n?\s*(\{[\s\S]*?\})\s*\n?\s*```/);
-        let parsed;
-
-        if (jsonMatch) {
-            parsed = JSON.parse(jsonMatch[1]);
-        } else {
-            // Try parsing the entire response as JSON
-            const rawJsonMatch = text.match(/\{[\s\S]*\}/);
-            if (!rawJsonMatch) {
-                throw new Error("Invalid AI response format — no JSON found");
-            }
-            parsed = JSON.parse(rawJsonMatch[0]);
-        }
+        // responseSchema guarantees well-formed JSON, but a stray fence or a
+        // provider that ignores the schema (OpenAI path) must still be handled.
+        const parsed = parseJsonResponse(text);
 
         if (parsed.status === "needs_more_info") {
             return NextResponse.json({
@@ -165,16 +266,21 @@ export async function POST(request: NextRequest) {
 
         if (parsed.status === "generated" && Array.isArray(parsed.wireframes)) {
             // Validate, sanitize, and automatically inject global headers/footers
-            const wireframes = parsed.wireframes.map((wf: { pageName: string; sections: Array<{ type: string; label: string; description: string }> }) => {
-                let sections = (wf.sections || []).map((s: { type: string; label: string; description: string }, i: number) => ({
+            const wireframes = parsed.wireframes.map((wf: RawWireframe) => {
+                const sections: SanitizedSection[] = (wf.sections || []).map((s: RawSection, i: number) => ({
                     id: `section-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
                     type: SECTION_TYPES.includes(s.type) ? s.type : "content",
                     label: s.label || "Untitled Section",
                     description: s.description || "",
                     order: i,
+                    ...(s.eyebrow ? { eyebrow: s.eyebrow } : {}),
+                    ...(s.body ? { body: s.body } : {}),
+                    ...(sanitizeItems(s.items).length ? { items: sanitizeItems(s.items) } : {}),
+                    ...(sanitizeCtas(s.ctas).length ? { ctas: sanitizeCtas(s.ctas) } : {}),
                 }));
 
-                // Inject global Navigation horizontally across all wireframes if missing
+                // Inject global Navigation horizontally across all wireframes if missing.
+                // Its links come from the real page list, not the model — free and always accurate.
                 if (!sections.some(s => s.type === 'navigation')) {
                     sections.unshift({
                         id: `section-${Date.now()}-nav-${Math.random().toString(36).substr(2, 9)}`,
@@ -182,6 +288,7 @@ export async function POST(request: NextRequest) {
                         label: 'Main Navigation',
                         description: 'Global site navigation header.',
                         order: -1,
+                        items: (pages as string[]).slice(0, 6).map((p) => ({ title: p, desc: "" })),
                     });
                 }
 

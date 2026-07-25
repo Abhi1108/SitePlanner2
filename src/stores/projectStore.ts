@@ -27,12 +27,32 @@ export interface WireframeData {
     updatedAt: string;
 }
 
+/** A single content row inside a section (feature card, service, article, …). */
+export interface WireframeItem {
+    title: string;
+    desc: string;
+}
+
 export interface WireframeSection {
     id: string;
     type: string;
     label: string;
     description: string;
     order: number;
+
+    // ─── AI-generated display content (all optional) ───────────────
+    // `description` is prose describing the layout, written for the human
+    // reading the brief. These fields are what the block renderers actually
+    // draw, so they carry real copy derived from the project brief. When
+    // absent, renderers fall back to neutral placeholder filler.
+    /** Small kicker above the heading, e.g. "What we do". */
+    eyebrow?: string;
+    /** Supporting paragraph under the heading. */
+    body?: string;
+    /** Repeated content rows — cards, list entries, articles, plans. */
+    items?: WireframeItem[];
+    /** Button labels, primary first. */
+    ctas?: string[];
 }
 
 interface ProjectStore {

@@ -1,5 +1,39 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aiChat } from "@/lib/aiProvider";
+import { Type, type Schema } from "@google/genai";
+
+/** Keep in sync with BRIEF_KEYS in src/components/BriefStrength.tsx. */
+const BRIEF_STRING_FIELDS = [
+    "client", "businessType", "showcase", "services", "audience",
+    "goals", "designStyle", "competitors", "tone", "budget", "timeline",
+] as const;
+
+const RESPONSE_SCHEMA: Schema = {
+    type: Type.OBJECT,
+    properties: {
+        content: {
+            type: Type.STRING,
+            description: "The conversational reply shown to the user. Plain prose, no JSON, no code fences.",
+        },
+        suggestions: {
+            type: Type.ARRAY,
+            description: "Exactly 3 short quick-reply chips answering the question just asked.",
+            items: { type: Type.STRING },
+        },
+        readyToGenerate: { type: Type.BOOLEAN },
+        brief: {
+            type: Type.OBJECT,
+            properties: {
+                ...Object.fromEntries(
+                    BRIEF_STRING_FIELDS.map((k) => [k, { type: Type.STRING, nullable: true }])
+                ),
+                pages: { type: Type.ARRAY, nullable: true, items: { type: Type.STRING } },
+                features: { type: Type.ARRAY, nullable: true, items: { type: Type.STRING } },
+            },
+        },
+    },
+    required: ["content", "suggestions", "readyToGenerate", "brief"],
+};
 
 const SYSTEM_PROMPT = `You are a professional website planning assistant. You help users create comprehensive project briefs for website development.
 
@@ -17,44 +51,21 @@ const SYSTEM_PROMPT = `You are a professional website planning assistant. You he
    - Do you have any design preferences, preferred tone/voice, or inspiration websites in mind?
    - What is your estimated timeline and budget for this project?
 
-4. **Always end your response with a SINGLE JSON block** (fenced with \`\`\`json) that contains suggestions, the running brief, and a readiness flag. Format:
-\`\`\`json
-{
-  "suggestions": ["Option A", "Option B", "Option C"],
-  "readyToGenerate": false,
-  "brief": {
-    "client": "name or brand if known",
-    "businessType": "type of website if known",
-    "showcase": "what the site will showcase if known",
-    "services": "services or products offered if known",
-    "audience": "target audience if known",
-    "goals": "website goals if known",
-    "pages": ["page names if known"],
-    "designStyle": "design preferences if known",
-    "competitors": "competitor or inspiration sites if known",
-    "tone": "tone and voice if known",
-    "features": ["features if known"],
-    "budget": "budget range if known",
-    "timeline": "timeline if known"
-  }
-}
-\`\`\`
-   - Suggestions should be concise (3-8 words max each) and be relevant answers to the question you just asked
+4. **Your response is schema-constrained JSON** with four fields: \`content\`, \`suggestions\`, \`readyToGenerate\`, \`brief\`.
+   - \`content\` is the conversational message the user reads — your acknowledgment plus your single question. Write it as plain prose. Never put JSON or code fences inside it.
+   - \`suggestions\` must be exactly 3 concise (3-8 words) plausible answers to the question you just asked.
+   - \`brief\` carries these fields: client, businessType, showcase, services, audience, goals, pages (array), designStyle, competitors, tone, features (array), budget, timeline.
    - For the brief object, extract and retain ALL previously discussed fields. If a field has a value, DO NOT ask about it again. Use null for unknown fields.
    - Update the brief progressively as you learn more from each answer.
-   - Set \`readyToGenerate: true\` ONLY when you have enough information to build a website (at least: client name, purpose/services, target audience, and key pages). When you set this to true, your message text should say: "I have enough information now! I can generate a sitemap and wireframe for your website." Do not ask any more questions in that message.
+   - Set \`readyToGenerate: true\` ONLY when you have enough information to build a website (at least: client name, purpose/services, target audience, and key pages). When you set this to true, your \`content\` should say: "I have enough information now! I can generate a sitemap and wireframe for your website." Do not ask any more questions in that message.
 
 5. After gathering enough info (5-7 questions answered), generate a structured brief summary with sections: Business Overview, Target Audience, Goals, Key Features & Pages, Design Preferences, Technical Requirements, Budget & Timeline.
 
 ## Example exchange:
 
 User: "I want to build a portfolio website"
-Assistant: "Great choice! A portfolio website is a powerful way to showcase your work and attract opportunities.
-
-What is your name or the name of your brand?"
-\`\`\`json
-{"suggestions": ["It's a personal portfolio", "For my design studio", "For my freelance business"], "readyToGenerate": false, "brief": {"client": null, "businessType": "portfolio website", "showcase": null, "services": null, "audience": null, "goals": null, "pages": null, "designStyle": null, "competitors": null, "tone": null, "features": null, "budget": null, "timeline": null}}
-\`\`\``;
+You return:
+{"content": "Great choice! A portfolio website is a powerful way to showcase your work and attract opportunities.\\n\\nWhat is your name or the name of your brand?", "suggestions": ["It's a personal portfolio", "For my design studio", "For my freelance business"], "readyToGenerate": false, "brief": {"client": null, "businessType": "portfolio website", "showcase": null, "services": null, "audience": null, "goals": null, "pages": null, "designStyle": null, "competitors": null, "tone": null, "features": null, "budget": null, "timeline": null}}`;
 
 export async function POST(request: NextRequest) {
     try {
@@ -68,39 +79,50 @@ export async function POST(request: NextRequest) {
         if (currentBrief && Object.keys(currentBrief).length > 0) {
             const lastMessage = formattedMessages[formattedMessages.length - 1];
             if (lastMessage && lastMessage.role === "user") {
-                lastMessage.content += `\n\n[System Note: The current structured brief state is: ${JSON.stringify(currentBrief)}. CRITICAL: Do NOT ask for any details that already have a non-null value in this brief. Move on to gathering missing pieces. REMEMBER YOUR INSTRUCTIONS: You MUST end your response with a SINGLE JSON block containing "suggestions", "readyToGenerate", and the updated "brief" object. Do NOT forget the JSON block!]`;
+                lastMessage.content += `\n\n[System Note: The current structured brief state is: ${JSON.stringify(currentBrief)}. CRITICAL: Do NOT ask for any details that already have a non-null value in this brief. Move on to gathering missing pieces.]`;
             }
         }
 
-        const text = await aiChat(
-            SYSTEM_PROMPT,
-            formattedMessages
-        );
+        const text = await aiChat(SYSTEM_PROMPT, formattedMessages, {
+            responseSchema: RESPONSE_SCHEMA,
+        });
 
-        // Extract JSON block from the response
+        // The schema guarantees a JSON object on the Gemini path. The fallbacks
+        // below cover the OpenAI-compatible path and any stray fencing.
         let content = text;
         let suggestions: string[] = [];
         let briefContent: Record<string, unknown> | null = null;
         let readyToGenerate = false;
 
-        const jsonMatch = text.match(/```json\s*\n?\s*(\{[\s\S]*?\})\s*\n?\s*```/);
-        if (jsonMatch) {
-            try {
-                const parsed = JSON.parse(jsonMatch[1]);
-                if (Array.isArray(parsed.suggestions)) {
-                    suggestions = parsed.suggestions.slice(0, 3);
+        let parsed: Record<string, unknown> | null = null;
+        try {
+            parsed = JSON.parse(text);
+        } catch {
+            const jsonMatch = text.match(/```json\s*\n?\s*(\{[\s\S]*?\})\s*\n?\s*```/);
+            if (jsonMatch) {
+                try {
+                    parsed = JSON.parse(jsonMatch[1]);
+                } catch {
+                    // Ignore parse errors
                 }
-                if (parsed.brief) {
-                    briefContent = parsed.brief;
-                }
-                if (parsed.readyToGenerate === true) {
-                    readyToGenerate = true;
-                }
-            } catch {
-                // Ignore parse errors
+                // Legacy shape: prose with a trailing JSON block appended.
+                content = text.replace(/```json\s*\n?\s*\{[\s\S]*?\}\s*\n?\s*```/, "").trim();
             }
-            // Remove the JSON block from the displayed content
-            content = text.replace(/```json\s*\n?\s*\{[\s\S]*?\}\s*\n?\s*```/, "").trim();
+        }
+
+        if (parsed) {
+            if (typeof parsed.content === "string" && parsed.content.trim()) {
+                content = parsed.content.trim();
+            }
+            if (Array.isArray(parsed.suggestions)) {
+                suggestions = parsed.suggestions.slice(0, 3);
+            }
+            if (parsed.brief) {
+                briefContent = parsed.brief as Record<string, unknown>;
+            }
+            if (parsed.readyToGenerate === true) {
+                readyToGenerate = true;
+            }
         }
 
         return NextResponse.json({
