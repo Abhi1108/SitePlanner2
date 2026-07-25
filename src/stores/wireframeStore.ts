@@ -195,7 +195,15 @@ export const useWireframeStore = create<WireframeStore>((set, get) => ({
                 });
             }
         } catch (error) {
+            // Previously swallowed, which left the user staring at a page that
+            // had been created but silently never got any sections.
             console.error(`Failed to generate sections for ${pageName}:`, error);
+            set({
+                aiError:
+                    error instanceof Error
+                        ? `Couldn't generate sections for "${pageName}": ${error.message}`
+                        : `Couldn't generate sections for "${pageName}".`,
+            });
         }
     },
 

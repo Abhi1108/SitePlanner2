@@ -35,7 +35,8 @@ const RESPONSE_SCHEMA: Schema = {
         },
         wireframes: {
             type: Type.ARRAY,
-            description: "Only when status is generated.",
+            description:
+                "The generated pages. Required: use an empty array only when status is needs_more_info.",
             items: {
                 type: Type.OBJECT,
                 properties: {
@@ -77,7 +78,10 @@ const RESPONSE_SCHEMA: Schema = {
             },
         },
     },
-    required: ["status"],
+    // `wireframes` is required so the model cannot report status:"generated"
+    // while silently omitting the payload — the failure this route used to
+    // surface as "Invalid AI response structure".
+    required: ["status", "wireframes"],
 };
 
 const SYSTEM_PROMPT = `You are a professional website wireframe architect. You generate detailed wireframe section structures with REAL CONTENT derived from the project brief.
@@ -194,6 +198,48 @@ function sanitizeCtas(ctas: unknown[] | undefined): string[] {
         .map((c) => c.trim().slice(0, 40));
 }
 
+/**
+ * The model does not hold one consistent shape for `wireframes`. Observed:
+ *   [{ pageName, sections }]            — the documented shape
+ *   [{ sections }]                      — pageName omitted entirely
+ *   { "Contact Us": [ ...sections ] }   — an object keyed by page name
+ *   { "Contact Us": { sections: [] } }  — object keyed, sections nested
+ * All four are usable, so normalise rather than rejecting the response.
+ * Page names fall back to the requested list by position, which is far more
+ * useful than a generic placeholder and keeps the PDF export keys valid.
+ */
+function normalizeWireframes(raw: unknown, requestedPages: string[]): RawWireframe[] {
+    const sectionsOf = (v: unknown): RawSection[] => {
+        if (Array.isArray(v)) return v as RawSection[];
+        if (v && typeof v === "object" && Array.isArray((v as { sections?: unknown }).sections)) {
+            return (v as { sections: RawSection[] }).sections;
+        }
+        return [];
+    };
+
+    const named = (candidate: unknown, index: number): string => {
+        if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+        const requested = requestedPages[index];
+        return typeof requested === "string" && requested.trim() ? requested.trim() : "Untitled Page";
+    };
+
+    if (Array.isArray(raw)) {
+        return raw.map((wf, i) => ({
+            pageName: named((wf as RawWireframe | undefined)?.pageName, i),
+            sections: sectionsOf((wf as { sections?: unknown } | undefined)?.sections ?? wf),
+        }));
+    }
+
+    if (raw && typeof raw === "object") {
+        return Object.entries(raw as Record<string, unknown>).map(([pageName, value], i) => ({
+            pageName: named(pageName, i),
+            sections: sectionsOf(value),
+        }));
+    }
+
+    return [];
+}
+
 /** Tolerates a raw JSON body, a ```json fence, or JSON embedded in prose. */
 function parseJsonResponse(text: string): { status?: string; questions?: string[]; wireframes?: RawWireframe[] } {
     try {
@@ -267,16 +313,25 @@ export async function POST(request: NextRequest) {
         // provider that ignores the schema (OpenAI path) must still be handled.
         const parsed = parseJsonResponse(text);
 
-        if (parsed.status === "needs_more_info") {
+        // Trust the payload over the label: the model sometimes reports
+        // status:"generated" while omitting `wireframes` entirely, which used to
+        // fall through to a blind "Invalid AI response structure" throw. Decide
+        // on what actually came back instead.
+        const normalized = normalizeWireframes(parsed.wireframes, pages as string[])
+            .filter((wf) => wf.sections.length > 0);
+        const hasWireframes = normalized.length > 0;
+        const hasQuestions = Array.isArray(parsed.questions) && parsed.questions.length > 0;
+
+        if (!hasWireframes && (parsed.status === "needs_more_info" || hasQuestions)) {
             return NextResponse.json({
                 needsMoreInfo: true,
                 questions: parsed.questions || [],
             });
         }
 
-        if (parsed.status === "generated" && Array.isArray(parsed.wireframes)) {
+        if (hasWireframes) {
             // Validate, sanitize, and automatically inject global headers/footers
-            const wireframes = parsed.wireframes.map((wf: RawWireframe) => {
+            const wireframes = normalized.map((wf: RawWireframe) => {
                 const sections: SanitizedSection[] = (wf.sections || []).map((s: RawSection, i: number) => ({
                     id: `section-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
                     type: SECTION_TYPES.includes(s.type) ? s.type : "content",
@@ -333,7 +388,15 @@ export async function POST(request: NextRequest) {
             });
         }
 
-        throw new Error("Invalid AI response structure");
+        // Neither usable wireframes nor questions. Log what actually came back —
+        // a bare throw here gave no way to tell a refusal from a schema slip.
+        console.error(
+            "AI Wireframe error: unusable response structure. status=%s keys=%j raw=%s",
+            parsed.status,
+            Object.keys(parsed ?? {}),
+            text.slice(0, 500)
+        );
+        throw new Error("The AI returned no wireframe sections. Please try again.");
     } catch (error) {
         console.error("AI Wireframe error:", error);
         return NextResponse.json(
